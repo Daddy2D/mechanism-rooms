@@ -6,7 +6,7 @@
 
 export const TILE = 56;
 export const ROOM_CHARS = new Set([
-  "#", ".", "P", "B", "b", "D", "X",
+  "#", ".", "P", "B", "b", "D", "d", "e", "f", "X",
   "L", "J", "K", "M", "N", "R", "S", "T"
 ]);
 
@@ -21,6 +21,13 @@ export const RECEIVER_COLORS = {
   R: "red",
   S: "orange",
   T: "green"
+};
+
+// Цветная дверь открывается только приёмниками своего цвета.
+export const DOOR_COLORS = {
+  d: "red",
+  e: "orange",
+  f: "green"
 };
 
 export const DEMO_ROOM = [
@@ -48,6 +55,7 @@ export function parseRoomRows(rows) {
   let exit = null;
   const boxes = [];
   const mirrors = [];
+  const lasers = [];
   const base = [];
 
   for (let y = 0; y < rows.length; y++) {
@@ -84,6 +92,15 @@ export function parseRoomRows(rows) {
         });
       }
 
+      if (LASER_COLORS[char]) {
+        lasers.push({
+          x,
+          y,
+          color: LASER_COLORS[char],
+          dir: [1, 0]
+        });
+      }
+
       if (char === "X") {
         if (exit) {
           throw new Error("В комнате может быть только один финиш.");
@@ -106,7 +123,7 @@ export function parseRoomRows(rows) {
     throw new Error("В комнате нет финиша X.");
   }
 
-  return { base, width, height: rows.length, player, boxes, mirrors, exit };
+  return { base, width, height: rows.length, player, boxes, mirrors, lasers, exit };
 }
 
 export function createRoom(rows) {
@@ -120,6 +137,7 @@ export function createRoom(rows) {
     player: { ...parsed.player },
     boxes: parsed.boxes.map(box => ({ ...box })),
     mirrors: parsed.mirrors.map(mirror => ({ ...mirror })),
+    lasers: parsed.lasers.map(laser => ({ ...laser, dir: [...laser.dir] })),
     exit: { ...parsed.exit },
     moves: 0,
     solved: false
@@ -139,6 +157,16 @@ export function serializeRoom(state) {
 
   for (const mirror of state.mirrors) {
     rows[mirror.y][mirror.x] = mirror.orientation === "/" ? "M" : "N";
+  }
+
+  for (const laser of state.lasers) {
+    const char = Object.keys(LASER_COLORS).find(
+      key => LASER_COLORS[key] === laser.color
+    );
+
+    if (char) {
+      rows[laser.y][laser.x] = char;
+    }
   }
 
   rows[state.player.y][state.player.x] = "P";
@@ -185,6 +213,7 @@ export function validateRoomRows(rows) {
     const rowsText = rows.join("");
     const hasButton = rowsText.includes("b");
     const hasDoor = rowsText.includes("D");
+    const hasAnyDoor = /[Ddef]/.test(rowsText);
     const hasLaser = /[LJK]/.test(rowsText);
     const hasReceiver = /[RST]/.test(rowsText);
     const hasMirror = rowsText.includes("M") || rowsText.includes("N");
@@ -193,7 +222,7 @@ export function validateRoomRows(rows) {
       warnings.push("Есть дверь, но нет кнопки или приёмника: дверь не откроется.");
     }
 
-    if (hasButton && !hasDoor) {
+    if (hasButton && !hasAnyDoor) {
       warnings.push("Есть кнопка, но нет двери.");
     }
 
@@ -224,6 +253,20 @@ export function validateRoomRows(rows) {
 
       if (laserChar && !rowsText.includes(laserChar)) {
         warnings.push(`Приёмник «${color}» без лазера этого цвета.`);
+      }
+    }
+
+    for (const [doorChar, color] of Object.entries(DOOR_COLORS)) {
+      if (!rowsText.includes(doorChar)) {
+        continue;
+      }
+
+      const receiverChar = Object.keys(RECEIVER_COLORS).find(
+        key => RECEIVER_COLORS[key] === color
+      );
+
+      if (receiverChar && !rowsText.includes(receiverChar)) {
+        warnings.push(`Дверь «${color}» без приёмника этого цвета.`);
       }
     }
   }
@@ -320,12 +363,71 @@ export function rotateAdjacentMirror(state) {
   return mirror ? rotateMirror(state, mirror.x, mirror.y) : state;
 }
 
-export function isDoorOpen(state) {
-  const beam = beamPath(state);
+const LASER_DIRECTIONS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1]
+];
 
-  if (beam.receivers.length > 0) {
-    return beam.powered;
+export function laserAt(state, x, y) {
+  return state.lasers.find(laser => laser.x === x && laser.y === y) || null;
+}
+
+export function adjacentLaser(state) {
+  for (const [dx, dy] of LASER_DIRECTIONS) {
+    const laser = laserAt(state, state.player.x + dx, state.player.y + dy);
+
+    if (laser) {
+      return laser;
+    }
   }
+
+  return null;
+}
+
+export function rotateLaser(state, x, y) {
+  const laser = laserAt(state, x, y);
+
+  if (!laser) {
+    return state;
+  }
+
+  const index = LASER_DIRECTIONS.findIndex(
+    ([dx, dy]) => dx === laser.dir[0] && dy === laser.dir[1]
+  );
+  const dir = LASER_DIRECTIONS[(index + 1) % LASER_DIRECTIONS.length];
+  const lasers = state.lasers.map(item =>
+    item === laser ? { ...item, dir: [...dir] } : item
+  );
+
+  return {
+    ...state,
+    lasers,
+    moves: state.moves + 1
+  };
+}
+
+export function rotateAdjacentLaser(state) {
+  const laser = adjacentLaser(state);
+
+  return laser ? rotateLaser(state, laser.x, laser.y) : state;
+}
+
+export function interactAdjacent(state) {
+  const mirror = adjacentMirror(state);
+
+  if (mirror) {
+    return rotateMirror(state, mirror.x, mirror.y);
+  }
+
+  return rotateAdjacentLaser(state);
+}
+
+export function doorOpenMap(state) {
+  const beam = beamPath(state);
+  const allReceivers =
+    beam.receivers.length > 0 && beam.receivers.every(receiver => receiver.powered);
 
   let hasButton = false;
   let pressed = false;
@@ -347,20 +449,29 @@ export function isDoorOpen(state) {
     }
   }
 
-  return hasButton && pressed;
+  const map = {
+    D: (hasButton && pressed) || allReceivers
+  };
+
+  for (const [tile, color] of Object.entries(DOOR_COLORS)) {
+    const group = beam.receivers.filter(receiver => receiver.color === color);
+
+    map[tile] = group.length > 0 && group.every(receiver => receiver.powered);
+  }
+
+  return map;
+}
+
+export function isDoorOpen(state, tile = "D") {
+  return Boolean(doorOpenMap(state)[tile]);
 }
 
 export function beamPath(state) {
-  const lasers = [];
   const receivers = [];
 
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
       const tile = state.base[y][x];
-
-      if (LASER_COLORS[tile]) {
-        lasers.push({ x, y, color: LASER_COLORS[tile] });
-      }
 
       if (RECEIVER_COLORS[tile]) {
         receivers.push({
@@ -376,11 +487,12 @@ export function beamPath(state) {
   const paths = [];
   const allCells = [];
 
-  for (const laser of lasers) {
-    let x = laser.x + 1;
-    let y = laser.y;
-    let dx = 1;
-    let dy = 0;
+  for (const laser of state.lasers) {
+    const [startDx, startDy] = laser.dir || [1, 0];
+    let x = laser.x + startDx;
+    let y = laser.y + startDy;
+    let dx = startDx;
+    let dy = startDy;
     const cells = [];
     const visited = new Set();
 
@@ -395,7 +507,12 @@ export function beamPath(state) {
 
       const tile = tileAt(state, x, y);
 
-      if (tile === "#" || boxAt(state, x, y)) {
+      if (
+        tile === "#" ||
+        tile === "D" ||
+        DOOR_COLORS[tile] ||
+        boxAt(state, x, y)
+      ) {
         break;
       }
 
@@ -453,14 +570,18 @@ const SOLID_TILES = new Set([
   "#", "L", "J", "K", "M", "N", "R", "S", "T"
 ]);
 
-function blocked(state, x, y) {
+function blocked(state, x, y, doors = doorOpenMap(state)) {
   const tile = tileAt(state, x, y);
 
   if (SOLID_TILES.has(tile)) {
     return true;
   }
 
-  return tile === "D" && !isDoorOpen(state);
+  if (tile === "D" || DOOR_COLORS[tile]) {
+    return !doors[tile];
+  }
+
+  return false;
 }
 
 export function move(state, dx, dy) {
@@ -470,8 +591,9 @@ export function move(state, dx, dy) {
 
   const targetX = state.player.x + dx;
   const targetY = state.player.y + dy;
+  const doors = doorOpenMap(state);
 
-  if (blocked(state, targetX, targetY)) {
+  if (blocked(state, targetX, targetY, doors)) {
     return state;
   }
 
@@ -483,7 +605,7 @@ export function move(state, dx, dy) {
     const beyondY = targetY + dy;
 
     if (
-      blocked(state, beyondX, beyondY) ||
+      blocked(state, beyondX, beyondY, doors) ||
       boxAt(state, beyondX, beyondY) ||
       tileAt(state, beyondX, beyondY) === "X"
     ) {
@@ -555,7 +677,7 @@ export function solveRoom(state, maxStates = 120000) {
       }
     }
 
-    const rotated = rotateAdjacentMirror(current);
+    const rotated = interactAdjacent(current);
 
     if (rotated !== current) {
       if (rotated.solved) {
@@ -571,7 +693,12 @@ export function solveRoom(state, maxStates = 120000) {
     }
   }
 
-  return { solvable: false, moves: null, states: seen.size };
+  return {
+    solvable: false,
+    moves: null,
+    states: seen.size,
+    exhausted: seen.size < maxStates
+  };
 }
 
 function stateKey(state) {
@@ -583,6 +710,10 @@ function stateKey(state) {
     .map(mirror => `${mirror.x},${mirror.y}${mirror.orientation}`)
     .sort()
     .join("|");
+  const lasers = state.lasers
+    .map(laser => `${laser.x},${laser.y},${laser.dir[0]},${laser.dir[1]}`)
+    .sort()
+    .join("|");
 
-  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}`;
+  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}`;
 }

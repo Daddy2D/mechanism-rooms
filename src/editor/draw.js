@@ -54,8 +54,8 @@ export function drawEditor(ctx, rows, hover) {
         drawBox(ctx, px, py);
       } else if (tile === "b") {
         drawButton(ctx, px, py);
-      } else if (tile === "D") {
-        drawDoor(ctx, px, py);
+      } else if (tile === "D" || tile === "d" || tile === "e" || tile === "f") {
+        drawDoor(ctx, px, py, tile);
       } else if (tile === "X") {
         drawExit(ctx, px, py);
       } else if (tile === "L" || tile === "J" || tile === "K") {
@@ -80,8 +80,17 @@ export function drawEditor(ctx, rows, hover) {
   }
 }
 
-function drawDoor(ctx, px, py) {
-  ctx.fillStyle = colors.accent;
+function drawDoor(ctx, px, py, tile = "D") {
+  const color =
+    tile === "d"
+      ? colors.danger
+      : tile === "e"
+        ? colors.accent
+        : tile === "f"
+          ? colors.success
+          : colors.accent;
+
+  ctx.fillStyle = color;
   ctx.fillRect(px + 12, py + 4, TILE - 24, TILE - 8);
   ctx.strokeStyle = colors.warm;
   ctx.lineWidth = 3;

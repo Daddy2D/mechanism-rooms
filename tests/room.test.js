@@ -3,10 +3,14 @@ import {
   DEMO_ROOM,
   beamPath,
   createRoom,
+  doorOpenMap,
+  interactAdjacent,
   isDoorOpen,
+  laserAt,
   movePlayer,
   resetRoom,
   rotateAdjacentMirror,
+  rotateLaser,
   serializeRoom,
   solveRoom
 } from "../src/core/room.js";
@@ -297,5 +301,98 @@ describe("комната", () => {
     expect(beam.paths).toHaveLength(2);
     expect(beam.receivers).toHaveLength(2);
     expect(beam.receivers.every(item => item.powered)).toBe(true);
+  });
+
+  it("лазер можно повернуть и луч уходит с приёмника", () => {
+    const room = createRoom([
+      "########",
+      "#P..L.R#",
+      "#.....X#",
+      "########"
+    ]);
+
+    expect(beamPath(room).receivers[0].powered).toBe(true);
+
+    const turned = rotateLaser(room, 4, 1);
+
+    expect(turned.lasers[0].dir).toEqual([0, 1]);
+    expect(beamPath(turned).receivers[0].powered).toBe(false);
+  });
+
+  it("игрок поворачивает лазер рядом с собой", () => {
+    const room = createRoom([
+      "########",
+      "#P.L...#",
+      "#.....X#",
+      "########"
+    ]);
+    const near = movePlayer(room, "right");
+    const turned = interactAdjacent(near);
+
+    expect(laserAt(turned, 3, 1).dir).toEqual([0, 1]);
+    expect(turned.moves).toBe(near.moves + 1);
+  });
+
+  it("цветная дверь открывается только своим приёмником", () => {
+    const red = createRoom([
+      "########",
+      "#P.L.R.#",
+      "#....dX#",
+      "########"
+    ]);
+    const wrong = createRoom([
+      "########",
+      "#P.L.S.#",
+      "#....dX#",
+      "########"
+    ]);
+
+    expect(isDoorOpen(red, "d")).toBe(true);
+    expect(isDoorOpen(wrong, "d")).toBe(false);
+  });
+
+  it("кнопка не открывает цветную дверь", () => {
+    const room = createRoom([
+      "########",
+      "#P.b.Dd#",
+      "#.....X#",
+      "########"
+    ]);
+    const pressed = movePlayer(movePlayer(room, "right"), "right");
+
+    expect(doorOpenMap(pressed).D).toBe(true);
+    expect(doorOpenMap(pressed).d).toBe(false);
+  });
+
+  it("обычная дверь открывается кнопкой или всеми приёмниками", () => {
+    const byButton = createRoom([
+      "#######",
+      "#P.b.D#",
+      "#....X#",
+      "#######"
+    ]);
+    const pressed = movePlayer(movePlayer(byButton, "right"), "right");
+
+    expect(doorOpenMap(pressed).D).toBe(true);
+
+    const byReceiver = createRoom([
+      "########",
+      "#P.L.RD#",
+      "#.....X#",
+      "########"
+    ]);
+
+    expect(doorOpenMap(byReceiver).D).toBe(true);
+  });
+
+  it("закрытая дверь перекрывает луч", () => {
+    const room = createRoom([
+      "########",
+      "#P.L.dR#",
+      "#.....X#",
+      "########"
+    ]);
+
+    expect(beamPath(room).receivers[0].powered).toBe(false);
   });
 });

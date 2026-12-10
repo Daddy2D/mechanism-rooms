@@ -7,7 +7,8 @@
 import { validateRoomRows } from "./room.js";
 
 const STORAGE_KEY = "mechanismRooms.rooms.v1";
-const CAMPAIGN_KEY = "mechanismRooms.campaign.v1";
+// Кампания переделана, старый прогресс v1 к ней не относится.
+const CAMPAIGN_KEY = "mechanismRooms.campaign.v2";
 const MAX_NAME = 40;
 
 function readAll() {

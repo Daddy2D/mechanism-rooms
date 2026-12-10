@@ -21,6 +21,9 @@ const PALETTE = [
   { char: "B", name: "Ящик" },
   { char: "b", name: "Кнопка" },
   { char: "D", name: "Дверь" },
+  { char: "d", name: "Дверь красная" },
+  { char: "e", name: "Дверь оранжевая" },
+  { char: "f", name: "Дверь зелёная" },
   { char: "X", name: "Финиш" },
   { char: "L", name: "Лазер красный" },
   { char: "J", name: "Лазер оранжевый" },
@@ -48,6 +51,7 @@ let rows = createEmptyRoom();
 let roomId = null;
 let selectedTile = ".";
 let hover = null;
+let hoverKey = "";
 let drawing = false;
 let dirty = false;
 let undoStack = [];
@@ -55,8 +59,17 @@ let redoStack = [];
 let toastTimer = null;
 
 function draw() {
-  canvas.width = rows[0].length * TILE;
-  canvas.height = rows.length * TILE;
+  const width = rows[0].length * TILE;
+  const height = rows.length * TILE;
+
+  if (canvas.width !== width) {
+    canvas.width = width;
+  }
+
+  if (canvas.height !== height) {
+    canvas.height = height;
+  }
+
   drawEditor(ctx, rows, hover);
   updateStatus();
   updateHistoryButtons();
@@ -94,6 +107,7 @@ function showToast(text, type) {
 
 function setDirty(value) {
   dirty = value;
+  document.title = `${dirty ? "• " : ""}Редактор комнат — Комнаты`;
 }
 
 function snapshot() {
@@ -240,19 +254,25 @@ function save() {
   return true;
 }
 
-function newRoom() {
-  if (dirty && !confirm("Несохранённые изменения будут потеряны. Создать новую комнату?")) {
-    return;
-  }
-
+function resetEditor() {
   rows = createEmptyRoom();
   roomId = null;
   nameInput.value = "Моя комната";
   undoStack = [];
   redoStack = [];
+  hover = null;
+  hoverKey = "";
   setDirty(false);
   refreshRooms();
   draw();
+}
+
+function newRoom() {
+  if (dirty && !confirm("Несохранённые изменения будут потеряны. Создать новую комнату?")) {
+    return;
+  }
+
+  resetEditor();
 }
 
 function loadSelected() {
@@ -287,7 +307,7 @@ function removeSelected() {
   }
 
   deleteRoom(roomId);
-  newRoom();
+  resetEditor();
   showToast("Комната удалена.", "success");
 }
 
@@ -434,8 +454,12 @@ function checkSolution() {
     status.textContent = `Решение есть: ${result.moves} ходов`;
     status.className = "status ok";
     showToast(`Комната решается за ${result.moves} ходов.`, "success");
+  } else if (result.exhausted === false) {
+    status.textContent = "Слишком много вариантов: проверь вручную";
+    status.className = "status warn";
+    showToast("Перебор остановлен: комната слишком большая для проверки.", "warn");
   } else {
-    status.textContent = "Решения нет: проверь кнопку, ящик и дверь";
+    status.textContent = "Решения нет: проверь кнопку, ящик, луч и дверь";
     status.className = "status error";
     showToast("Комната не решается.", "error");
   }
@@ -451,6 +475,8 @@ canvas.addEventListener("pointerdown", event => {
   event.preventDefault();
   snapshot();
   drawing = true;
+  hover = cell;
+  hoverKey = `${cell.x},${cell.y}`;
 
   try {
     canvas.setPointerCapture(event.pointerId);
@@ -462,11 +488,23 @@ canvas.addEventListener("pointerdown", event => {
 });
 
 canvas.addEventListener("pointermove", event => {
-  hover = cellFromEvent(event);
+  const next = cellFromEvent(event);
+  const key = next ? `${next.x},${next.y}` : "";
 
-  if (drawing && hover) {
-    paint(hover, event.buttons === 2 ? "." : selectedTile);
-  } else {
+  if (drawing && next) {
+    if (key === hoverKey) {
+      return;
+    }
+
+    hover = next;
+    hoverKey = key;
+    paint(next, event.buttons === 2 ? "." : selectedTile);
+    return;
+  }
+
+  if (key !== hoverKey) {
+    hover = next;
+    hoverKey = key;
     draw();
   }
 });
@@ -477,8 +515,12 @@ canvas.addEventListener("pointerup", () => {
 
 canvas.addEventListener("pointerleave", () => {
   drawing = false;
-  hover = null;
-  draw();
+
+  if (hover) {
+    hover = null;
+    hoverKey = "";
+    draw();
+  }
 });
 
 canvas.addEventListener("contextmenu", event => event.preventDefault());

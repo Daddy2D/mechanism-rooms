@@ -2,8 +2,10 @@ import {
   TILE,
   LASER_COLORS,
   RECEIVER_COLORS,
+  DOOR_COLORS,
   beamPath,
-  isDoorOpen,
+  doorOpenMap,
+  laserAt,
   mirrorAt,
   tileAt
 } from "./room.js";
@@ -37,7 +39,7 @@ export function drawRoom(ctx, state) {
   ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, width, height);
 
-  const doorsOpen = isDoorOpen(state);
+  const doors = doorOpenMap(state);
   const beam = beamPath(state);
 
   for (let y = 0; y < state.height; y++) {
@@ -60,8 +62,8 @@ export function drawRoom(ctx, state) {
       ctx.lineWidth = 1;
       ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
 
-      if (tile === "D") {
-        drawDoor(ctx, px, py, doorsOpen);
+      if (tile === "D" || DOOR_COLORS[tile]) {
+        drawDoor(ctx, px, py, doors[tile], DOOR_COLORS[tile]);
       }
 
       if (tile === "b") {
@@ -73,7 +75,8 @@ export function drawRoom(ctx, state) {
       }
 
       if (tile === "L" || tile === "J" || tile === "K") {
-        drawLaser(ctx, px, py, LASER_COLORS[tile]);
+        const laser = laserAt(state, x, y);
+        drawLaser(ctx, px, py, LASER_COLORS[tile], laser ? laser.dir : [1, 0]);
       }
 
       if (tile === "M" || tile === "N") {
@@ -160,21 +163,25 @@ function drawBeam(ctx, state) {
   }
 }
 
-function drawLaser(ctx, px, py, color) {
+function drawLaser(ctx, px, py, color, dir = [1, 0]) {
+  const [dx, dy] = dir;
+  const cx = px + TILE / 2;
+  const cy = py + TILE / 2;
+
   ctx.fillStyle = colors.fg2;
   ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
-
-  ctx.fillStyle = colorFor(color);
-  ctx.beginPath();
-  ctx.arc(px + TILE - 14, py + TILE / 2, 5, 0, Math.PI * 2);
-  ctx.fill();
 
   ctx.strokeStyle = colorFor(color);
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(px + TILE - 10, py + TILE / 2);
-  ctx.lineTo(px + TILE - 2, py + TILE / 2);
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + dx * (TILE / 2 - 4), cy + dy * (TILE / 2 - 4));
   ctx.stroke();
+
+  ctx.fillStyle = colorFor(color);
+  ctx.beginPath();
+  ctx.arc(cx + dx * (TILE / 2 - 10), cy + dy * (TILE / 2 - 10), 5, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawMirror(ctx, px, py, slash) {
@@ -219,8 +226,10 @@ function isPressed(state, x, y) {
   );
 }
 
-function drawDoor(ctx, px, py, open) {
-  ctx.fillStyle = open ? colors.success : colors.accent;
+function drawDoor(ctx, px, py, open, color) {
+  const closed = color ? colorFor(color) : colors.accent;
+
+  ctx.fillStyle = open ? colors.success : closed;
   ctx.fillRect(px + 12, py + 4, TILE - 24, TILE - 8);
 
   ctx.strokeStyle = open ? colors.surface : colors.warm;

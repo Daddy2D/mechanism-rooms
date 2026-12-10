@@ -1,12 +1,14 @@
 import "./styles/main.css";
 import {
   DEMO_ROOM,
+  DOOR_COLORS,
+  adjacentLaser,
   adjacentMirror,
   createRoom,
-  isDoorOpen,
+  doorOpenMap,
+  interactAdjacent,
   movePlayer,
-  resetRoom,
-  rotateAdjacentMirror
+  resetRoom
 } from "./core/room.js";
 import {
   completeCampaignRoom,
@@ -29,6 +31,7 @@ let source = "demo";
 let campaignIndex = null;
 let savedRoom;
 let recorded = false;
+let history = [];
 
 if (params.has("campaign")) {
   campaignIndex = Number(params.get("campaign"));
@@ -62,6 +65,20 @@ if (savedRoom) {
   document.title = `${savedRoom.name} — Комнаты`;
 }
 
+function allDoorsOpen(state) {
+  const map = doorOpenMap(state);
+
+  for (const row of state.base) {
+    for (const tile of row) {
+      if ((tile === "D" || DOOR_COLORS[tile]) && !map[tile]) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 function render() {
   canvas.width = room.width * 56;
   canvas.height = room.height * 56;
@@ -90,16 +107,22 @@ function render() {
     nextLink.hidden = true;
 
     const mirror = adjacentMirror(room);
-    const hasDoor = room.base.some(row => row.includes("D"));
+    const laser = adjacentLaser(room);
+    const hasDoor = room.base.some(row => /[Ddef]/.test(row));
+    const doorsOpen = allDoorsOpen(room);
 
     if (mirror) {
-      status.textContent = isDoorOpen(room)
+      status.textContent = doorsOpen
         ? "E — повернуть зеркало. Двери открыты."
         : "E — повернуть зеркало.";
+    } else if (laser) {
+      status.textContent = doorsOpen
+        ? "E — повернуть лазер. Двери открыты."
+        : "E — повернуть лазер.";
     } else if (!hasDoor) {
       status.textContent = "Дойди до финиша.";
     } else {
-      status.textContent = isDoorOpen(room)
+      status.textContent = doorsOpen
         ? "Двери открыты. Иди к финишу."
         : "Найди способ открыть дверь.";
     }
@@ -108,9 +131,36 @@ function render() {
   }
 }
 
+function apply(next) {
+  if (next === room) {
+    return;
+  }
+
+  history.push(room);
+
+  if (history.length > 120) {
+    history.shift();
+  }
+
+  room = next;
+  render();
+}
+
 function reset() {
   room = resetRoom(room);
+  history = [];
   recorded = false;
+  render();
+}
+
+function undo() {
+  const previous = history.pop();
+
+  if (!previous) {
+    return;
+  }
+
+  room = previous;
   render();
 }
 
@@ -136,13 +186,18 @@ function handleKey(event) {
     return;
   }
 
+  if (event.code === "KeyU" || event.code === "Backspace") {
+    event.preventDefault();
+    undo();
+    return;
+  }
+
   if (event.code === "KeyE") {
-    const next = rotateAdjacentMirror(room);
+    const next = interactAdjacent(room);
 
     if (next !== room) {
       event.preventDefault();
-      room = next;
-      render();
+      apply(next);
     }
 
     return;
@@ -155,8 +210,7 @@ function handleKey(event) {
   }
 
   event.preventDefault();
-  room = movePlayer(room, direction);
-  render();
+  apply(movePlayer(room, direction));
 }
 
 window.addEventListener("keydown", handleKey);
