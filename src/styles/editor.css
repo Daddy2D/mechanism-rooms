@@ -281,6 +281,11 @@ button.danger {
   border-bottom-color: color-mix(in oklab, var(--danger), black 18%);
 }
 
+button.wide {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
 .status {
   margin-left: auto;
   font-size: var(--text-xs);

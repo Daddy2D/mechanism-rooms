@@ -11,6 +11,7 @@ import {
   getRooms,
   saveRoom
 } from "../core/storage.js";
+import { buildRoomPack, parseRoomPack } from "../core/room-pack.js";
 import { drawEditor } from "./draw.js";
 
 const PALETTE = [
@@ -286,6 +287,21 @@ function removeSelected() {
   showToast("Комната удалена.", "success");
 }
 
+function downloadJson(data, name) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `${(name || "room").replace(/[^\wа-яА-Я-]+/g, "_")}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function exportRoom() {
   const check = validateRoomRows(rows);
 
@@ -301,19 +317,32 @@ function exportRoom() {
     updatedAt: Date.now()
   };
 
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
-    type: "application/json"
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = `${(data.name || "room").replace(/[^\wа-яА-Я-]+/g, "_")}.json`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadJson(data, data.name);
   showToast("JSON скачан.", "success");
+}
+
+function exportPack() {
+  const rooms = getRooms();
+
+  if (rooms.length === 0) {
+    showToast("Сначала сохрани хотя бы одну комнату.", "error");
+    return;
+  }
+
+  const name = prompt("Название пака", "Комнаты класса");
+
+  if (name === null) {
+    return;
+  }
+
+  try {
+    const pack = buildRoomPack(rooms, name);
+
+    downloadJson(pack, pack.name);
+    showToast(`Пак из ${rooms.length} комнат скачан.`, "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
 function importRoom(file) {
@@ -326,6 +355,25 @@ function importRoom(file) {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
+
+      if (data.type === "pack") {
+        const pack = parseRoomPack(data);
+        let count = 0;
+
+        for (const room of pack.rooms) {
+          if (saveRoom(room)) {
+            count += 1;
+          }
+        }
+
+        refreshRooms();
+        showToast(
+          `Загружено комнат: ${count} из пака «${pack.name}».`,
+          "success"
+        );
+        return;
+      }
+
       const check = validateRoomRows(data.rows);
 
       if (check.errors.length > 0) {
@@ -345,8 +393,10 @@ function importRoom(file) {
       refreshRooms();
       draw();
       showToast("Комната загружена. Не забудь сохранить.", "success");
-    } catch {
-      showToast("Не удалось прочитать JSON.", "error");
+    } catch (error) {
+      showToast(error.message || "Не удалось прочитать JSON.", "error");
+    } finally {
+      importInput.value = "";
     }
   };
 
@@ -438,6 +488,7 @@ document.getElementById("testBtn").addEventListener("click", testRoom);
 document.getElementById("solveBtn").addEventListener("click", checkSolution);
 document.getElementById("deleteBtn").addEventListener("click", removeSelected);
 document.getElementById("exportBtn").addEventListener("click", exportRoom);
+document.getElementById("exportPackBtn").addEventListener("click", exportPack);
 document.getElementById("importBtn").addEventListener("click", () => importInput.click());
 importInput.addEventListener("change", () => importRoom(importInput.files[0]));
 undoBtn.addEventListener("click", undo);
