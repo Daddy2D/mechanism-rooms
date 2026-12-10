@@ -49,6 +49,22 @@ h1 {
   line-height: var(--leading-body);
 }
 
+.room-name {
+  margin: var(--space-2) 0 0;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.edit-link {
+  color: var(--accent);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.edit-link:hover {
+  text-decoration: underline;
+}
+
 .board {
   padding: var(--space-3);
   background: var(--surface);

@@ -4,7 +4,8 @@ import {
   createRoom,
   isDoorOpen,
   movePlayer,
-  resetRoom
+  resetRoom,
+  solveRoom
 } from "../src/core/room.js";
 
 function walk(room, directions) {
@@ -118,5 +119,24 @@ describe("комната", () => {
     expect(() => createRoom(["#####", "#PPX#", "#####"])).toThrow();
     expect(() => createRoom(["#####", "#P..#", "#####"])).toThrow();
     expect(() => createRoom(["###", "#P#", "###"])).toThrow();
+  });
+
+  it("находит решение демо-комнаты", () => {
+    const result = solveRoom(createRoom(DEMO_ROOM));
+
+    expect(result.solvable).toBe(true);
+    expect(result.moves).toBeGreaterThan(0);
+  });
+
+  it("не находит решение закрытой комнаты", () => {
+    const result = solveRoom(
+      createRoom([
+        "######",
+        "#P.DX#",
+        "######"
+      ])
+    );
+
+    expect(result.solvable).toBe(false);
   });
 });

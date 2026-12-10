@@ -17,7 +17,7 @@ export const DEMO_ROOM = [
   "############"
 ];
 
-function parse(rows) {
+export function parseRoomRows(rows) {
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new Error("Комната пустая.");
   }
@@ -85,7 +85,7 @@ function parse(rows) {
 }
 
 export function createRoom(rows) {
-  const parsed = parse(rows);
+  const parsed = parseRoomRows(rows);
 
   return {
     source: rows.slice(),
@@ -102,6 +102,102 @@ export function createRoom(rows) {
 
 export function resetRoom(state) {
   return createRoom(state.source);
+}
+
+export function serializeRoom(state) {
+  const rows = state.base.map(row => row.slice());
+
+  for (const box of state.boxes) {
+    rows[box.y][box.x] = "B";
+  }
+
+  rows[state.player.y][state.player.x] = "P";
+
+  return rows.map(row => row.join(""));
+}
+
+export function validateRoomRows(rows) {
+  const errors = [];
+  const warnings = [];
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { errors: ["Комната пустая."], warnings };
+  }
+
+  const width = String(rows[0]).length;
+
+  if (width === 0 || rows.some(row => String(row).length !== width)) {
+    errors.push("Строки комнаты должны быть одинаковой длины.");
+  }
+
+  for (const row of rows) {
+    for (const char of String(row)) {
+      if (!ROOM_CHARS.has(char)) {
+        errors.push(`Неизвестная клетка «${char}».`);
+        break;
+      }
+    }
+  }
+
+  let parsed = null;
+
+  try {
+    parsed = parseRoomRows(rows);
+  } catch (error) {
+    errors.push(error.message);
+  }
+
+  if (parsed) {
+    if (parsed.boxes.length > 1) {
+      warnings.push("В MVP лучше один ящик: несколько ящиков пока не проверяются.");
+    }
+
+    const rowsText = rows.join("");
+    const hasButton = rowsText.includes("b");
+    const hasDoor = rowsText.includes("D");
+
+    if (hasDoor && !hasButton) {
+      warnings.push("Есть дверь, но нет кнопки: дверь не откроется.");
+    }
+
+    if (hasButton && !hasDoor) {
+      warnings.push("Есть кнопка, но нет двери.");
+    }
+
+    if (parsed.boxes.length > 0 && !hasButton) {
+      warnings.push("Есть ящик, но нет кнопки.");
+    }
+  }
+
+  return { errors, warnings };
+}
+
+export function createEmptyRoom() {
+  const width = 12;
+  const height = 8;
+  const rows = [];
+
+  for (let y = 0; y < height; y++) {
+    let row = "";
+
+    for (let x = 0; x < width; x++) {
+      const border = x === 0 || y === 0 || x === width - 1 || y === height - 1;
+
+      if (border) {
+        row += "#";
+      } else if (x === 1 && y === 1) {
+        row += "P";
+      } else if (x === width - 2 && y === height - 2) {
+        row += "X";
+      } else {
+        row += ".";
+      }
+    }
+
+    rows.push(row);
+  }
+
+  return rows;
 }
 
 export function tileAt(state, x, y) {
@@ -206,4 +302,51 @@ export function movePlayer(state, direction) {
   const step = steps[direction];
 
   return step ? move(state, step[0], step[1]) : state;
+}
+
+// Перебор состояний для маленькой комнаты. Нужен редактору,
+// чтобы отличить «пока не решил» от «решения нет».
+export function solveRoom(state, maxStates = 120000) {
+  if (state.solved) {
+    return { solvable: true, moves: 0, states: 0 };
+  }
+
+  const queue = [state];
+  const seen = new Set([stateKey(state)]);
+  let head = 0;
+
+  while (head < queue.length && seen.size < maxStates) {
+    const current = queue[head];
+    head += 1;
+
+    for (const direction of ["up", "down", "left", "right"]) {
+      const next = movePlayer(current, direction);
+
+      if (next === current) {
+        continue;
+      }
+
+      if (next.solved) {
+        return { solvable: true, moves: next.moves, states: seen.size };
+      }
+
+      const key = stateKey(next);
+
+      if (!seen.has(key)) {
+        seen.add(key);
+        queue.push(next);
+      }
+    }
+  }
+
+  return { solvable: false, moves: null, states: seen.size };
+}
+
+function stateKey(state) {
+  const boxes = state.boxes
+    .map(box => `${box.x},${box.y}`)
+    .sort()
+    .join("|");
+
+  return `${state.player.x},${state.player.y}|${boxes}`;
 }

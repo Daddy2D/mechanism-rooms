@@ -1,4 +1,4 @@
-// Сборка для раздачи: один HTML, который открывается двойным щелчком.
+// Сборка для раздачи: два HTML, которые открываются двойным щелчком.
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
@@ -6,7 +6,11 @@ import { build } from "esbuild";
 const OUT_DIR = "dist-offline";
 const TOKENS_CSS = "docs/design/tokens.css";
 const FONTS_CSS = "src/styles/fonts.css";
-const PAGE_CSS = "src/styles/main.css";
+
+const PAGES = [
+  { html: "index.html", entry: "src/main.js", css: "src/styles/main.css" },
+  { html: "editor.html", entry: "src/editor-main.js", css: "src/styles/editor.css" }
+];
 
 function inlineFonts(css) {
   return css.replace(/url\((["']?)([^"')]+\.woff2)\1\)/g, (match, quote, file) => {
@@ -17,9 +21,9 @@ function inlineFonts(css) {
   });
 }
 
-async function bundle() {
+async function bundle(entry) {
   const result = await build({
-    entryPoints: ["src/main.js"],
+    entryPoints: [entry],
     bundle: true,
     format: "iife",
     target: ["es2020"],
@@ -52,38 +56,40 @@ async function main() {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  let script = await bundle();
-  script = script.replace(/<\/script/gi, "<\\/script");
-
   const tokens = fs.readFileSync(TOKENS_CSS, "utf8");
   const fonts = inlineFonts(fs.readFileSync(FONTS_CSS, "utf8"));
-  const css = fs
-    .readFileSync(PAGE_CSS, "utf8")
-    .replace(/@import\s+["'][^"']*tokens\.css["'];?\s*/g, "")
-    .replace(/@import\s+["'][^"']*fonts\.css["'];?\s*/g, "");
+  const report = [];
 
-  let html = fs.readFileSync("index.html", "utf8");
-  const before = html;
+  for (const page of PAGES) {
+    let script = await bundle(page.entry);
+    script = script.replace(/<\/script/gi, "<\\/script");
 
-  html = html.replace(
-    /<script type="module" src="[^"]+"><\/script>/,
-    `<script>\n${script}\n</script>`
-  );
+    const css = fs
+      .readFileSync(page.css, "utf8")
+      .replace(/@import\s+["'][^"']*tokens\.css["'];?\s*/g, "")
+      .replace(/@import\s+["'][^"']*fonts\.css["'];?\s*/g, "");
 
-  if (html === before) {
-    throw new Error("Не нашёл точку входа в index.html.");
+    let html = fs.readFileSync(page.html, "utf8");
+    const before = html;
+
+    html = html.replace(
+      /<script type="module" src="[^"]+"><\/script>/,
+      `<script>\n${script}\n</script>`
+    );
+
+    if (html === before) {
+      throw new Error(`Не нашёл точку входа в ${page.html}.`);
+    }
+
+    html = html.replace(
+      "</head>",
+      `  <style>\n${tokens}\n${fonts}\n${css}\n</style>\n</head>`
+    );
+
+    fs.writeFileSync(path.join(OUT_DIR, page.html), html, "utf8");
+    report.push(`${page.html} — ${Math.round(html.length / 1024)} КБ`);
   }
 
-  html = html.replace(
-    "</head>",
-    `  <style>\n${tokens}\n${fonts}\n${css}\n</style>\n</head>`
-  );
-
-  if (!html.includes('id="roomCanvas"')) {
-    throw new Error("В index.html пропала комната.");
-  }
-
-  fs.writeFileSync(path.join(OUT_DIR, "index.html"), html, "utf8");
   fs.writeFileSync(
     path.join(OUT_DIR, "README.txt"),
     [
@@ -92,13 +98,14 @@ async function main() {
       "1. Распакуй папку целиком.",
       "2. Открой index.html двойным щелчком.",
       "3. Стрелки или WASD — шаг, R — заново.",
+      "4. editor.html — редактор комнат.",
       ""
     ].join("\r\n"),
     "utf8"
   );
 
   console.log(`Готово: ${OUT_DIR}`);
-  console.log(`index.html — ${Math.round(html.length / 1024)} КБ`);
+  console.log(report.join("\n"));
 }
 
 main().catch(error => {

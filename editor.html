@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Редактор комнат — Комнаты</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="back-link" href="index.html">← В игру</a>
+      <h1>Редактор комнат</h1>
+    </div>
+    <div class="top-actions">
+      <button id="newBtn" type="button">Новая</button>
+      <button id="saveBtn" type="button" class="primary">Сохранить</button>
+      <button id="testBtn" type="button" class="green">Проверить ▶</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Комната</h2>
+        <label class="field">
+          <span>Название</span>
+          <input id="roomName" type="text" maxlength="40" placeholder="Моя комната">
+        </label>
+        <label class="field">
+          <span>Сохранённые</span>
+          <select id="savedRooms" aria-label="Сохранённые комнаты"></select>
+        </label>
+        <div class="button-row">
+          <button id="deleteBtn" type="button" class="danger" disabled>Удалить</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Палитра</h2>
+        <div id="palette" class="palette"></div>
+        <p class="hint">Левый клик — поставить, правый — стереть. Цифры 1–7 переключают клетку.</p>
+      </section>
+
+      <section class="card">
+        <h2>Файл</h2>
+        <div class="button-row">
+          <button id="exportBtn" type="button">Скачать JSON</button>
+          <button id="importBtn" type="button">Загрузить JSON</button>
+        </div>
+        <input id="importInput" type="file" accept=".json,application/json" hidden>
+        <p class="hint">JSON можно передать другому ученику.</p>
+      </section>
+
+      <section class="card help">
+        <h2>Подсказки</h2>
+        <p><b>P</b> — старт, <b>X</b> — финиш. Без них комната не сохранится.</p>
+        <p><b>B</b> — ящик, <b>b</b> — кнопка. Ящик держит кнопку, пока стоит на ней.</p>
+        <p><b>D</b> — дверь. Открывается, когда нажата кнопка.</p>
+        <p><b>Ctrl+S</b> — сохранить, <b>Ctrl+Z/Y</b> — отменить или вернуть.</p>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <div class="toolbar">
+        <div class="tools">
+          <button id="undoBtn" type="button" disabled>Отменить</button>
+          <button id="redoBtn" type="button" disabled>Вернуть</button>
+          <button id="solveBtn" type="button">Решается?</button>
+        </div>
+        <span id="status" class="status ok"></span>
+      </div>
+
+      <div class="map-scroll">
+        <canvas id="editorCanvas" width="672" height="448"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./src/editor-main.js"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import {
   movePlayer,
   resetRoom
 } from "./core/room.js";
+import { getRoom } from "./core/storage.js";
 import { drawRoom } from "./core/render.js";
 
 const canvas = document.getElementById("roomCanvas");
@@ -13,8 +14,18 @@ const ctx = canvas.getContext("2d");
 const status = document.getElementById("status");
 const moves = document.getElementById("moves");
 const resetButton = document.getElementById("resetBtn");
+const roomName = document.getElementById("roomName");
 
-let room = createRoom(DEMO_ROOM);
+const params = new URLSearchParams(window.location.search);
+const savedRoom = getRoom(params.get("room") || "");
+const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
+
+let room = createRoom(initialRows);
+
+if (savedRoom) {
+  roomName.textContent = savedRoom.name;
+  document.title = `${savedRoom.name} — Комнаты`;
+}
 
 function render() {
   canvas.width = room.width * 56;
@@ -27,9 +38,16 @@ function render() {
     status.textContent = "Комната решена!";
     status.className = "status ok";
   } else {
-    status.textContent = isDoorOpen(room)
-      ? "Двери открыты. Иди к финишу."
-      : "Найди способ открыть дверь.";
+    const hasDoor = room.base.some(row => row.includes("D"));
+
+    if (!hasDoor) {
+      status.textContent = "Дойди до финиша.";
+    } else {
+      status.textContent = isDoorOpen(room)
+        ? "Двери открыты. Иди к финишу."
+        : "Найди способ открыть дверь.";
+    }
+
     status.className = "status";
   }
 }

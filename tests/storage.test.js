@@ -1,0 +1,104 @@
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  createEmptyRoom,
+  createRoom,
+  serializeRoom,
+  validateRoomRows
+} from "../src/core/room.js";
+import {
+  deleteRoom,
+  getRoom,
+  getRooms,
+  saveRoom
+} from "../src/core/storage.js";
+
+const originalLocalStorage = globalThis.localStorage;
+
+afterEach(() => {
+  globalThis.localStorage = originalLocalStorage;
+});
+
+function useStorage() {
+  const store = new Map();
+
+  globalThis.localStorage = {
+    getItem: key => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+    removeItem: key => store.delete(key)
+  };
+
+  return store;
+}
+
+describe("формат комнаты", () => {
+  it("сериализует игрока и ящики обратно в строки", () => {
+    const room = createRoom(createEmptyRoom());
+    const rows = serializeRoom(room);
+
+    expect(rows).toHaveLength(8);
+    expect(rows[1][1]).toBe("P");
+    expect(rows[6][10]).toBe("X");
+  });
+
+  it("находит ошибки в пустой комнате", () => {
+    expect(validateRoomRows([]).errors.length).toBeGreaterThan(0);
+  });
+
+  it("предупреждает о двери без кнопки", () => {
+    const result = validateRoomRows([
+      "#######",
+      "#P..D.#",
+      "#....X#",
+      "#######"
+    ]);
+
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join(" ")).toContain("нет кнопки");
+  });
+});
+
+describe("хранилище комнат", () => {
+  it("сохраняет, находит и обновляет комнату", () => {
+    useStorage();
+
+    const first = saveRoom({
+      name: "Первая",
+      rows: createEmptyRoom()
+    });
+
+    expect(first).not.toBeNull();
+    expect(getRooms()).toHaveLength(1);
+    expect(getRoom(first.id).name).toBe("Первая");
+
+    const updated = saveRoom({
+      ...first,
+      name: "Вторая"
+    });
+
+    expect(updated.id).toBe(first.id);
+    expect(getRoom(first.id).name).toBe("Вторая");
+    expect(getRooms()).toHaveLength(1);
+  });
+
+  it("не сохраняет комнату с ошибкой", () => {
+    useStorage();
+
+    const saved = saveRoom({
+      name: "Битая",
+      rows: ["###", "#P#", "###"]
+    });
+
+    expect(saved).toBeNull();
+    expect(getRooms()).toEqual([]);
+  });
+
+  it("удаляет комнату", () => {
+    useStorage();
+
+    const room = saveRoom({ name: "Удалить", rows: createEmptyRoom() });
+
+    deleteRoom(room.id);
+
+    expect(getRoom(room.id)).toBeNull();
+  });
+});
