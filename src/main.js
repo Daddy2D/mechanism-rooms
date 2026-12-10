@@ -1,10 +1,12 @@
 import "./styles/main.css";
 import {
   DEMO_ROOM,
+  adjacentMirror,
   createRoom,
   isDoorOpen,
   movePlayer,
-  resetRoom
+  resetRoom,
+  rotateAdjacentMirror
 } from "./core/room.js";
 import {
   completeCampaignRoom,
@@ -87,9 +89,14 @@ function render() {
   } else {
     nextLink.hidden = true;
 
+    const mirror = adjacentMirror(room);
     const hasDoor = room.base.some(row => row.includes("D"));
 
-    if (!hasDoor) {
+    if (mirror) {
+      status.textContent = isDoorOpen(room)
+        ? "E — повернуть зеркало. Двери открыты."
+        : "E — повернуть зеркало.";
+    } else if (!hasDoor) {
       status.textContent = "Дойди до финиша.";
     } else {
       status.textContent = isDoorOpen(room)
@@ -126,6 +133,18 @@ function handleKey(event) {
   if (event.code === "KeyR") {
     event.preventDefault();
     reset();
+    return;
+  }
+
+  if (event.code === "KeyE") {
+    const next = rotateAdjacentMirror(room);
+
+    if (next !== room) {
+      event.preventDefault();
+      room = next;
+      render();
+    }
+
     return;
   }
 

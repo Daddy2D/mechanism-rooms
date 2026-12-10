@@ -31,6 +31,7 @@ export function parseRoomRows(rows) {
   let player = null;
   let exit = null;
   const boxes = [];
+  const mirrors = [];
   const base = [];
 
   for (let y = 0; y < rows.length; y++) {
@@ -59,6 +60,14 @@ export function parseRoomRows(rows) {
         continue;
       }
 
+      if (char === "M" || char === "N") {
+        mirrors.push({
+          x,
+          y,
+          orientation: char === "M" ? "/" : "\\"
+        });
+      }
+
       if (char === "X") {
         if (exit) {
           throw new Error("В комнате может быть только один финиш.");
@@ -81,7 +90,7 @@ export function parseRoomRows(rows) {
     throw new Error("В комнате нет финиша X.");
   }
 
-  return { base, width, height: rows.length, player, boxes, exit };
+  return { base, width, height: rows.length, player, boxes, mirrors, exit };
 }
 
 export function createRoom(rows) {
@@ -94,6 +103,7 @@ export function createRoom(rows) {
     height: parsed.height,
     player: { ...parsed.player },
     boxes: parsed.boxes.map(box => ({ ...box })),
+    mirrors: parsed.mirrors.map(mirror => ({ ...mirror })),
     exit: { ...parsed.exit },
     moves: 0,
     solved: false
@@ -109,6 +119,10 @@ export function serializeRoom(state) {
 
   for (const box of state.boxes) {
     rows[box.y][box.x] = "B";
+  }
+
+  for (const mirror of state.mirrors) {
+    rows[mirror.y][mirror.x] = mirror.orientation === "/" ? "M" : "N";
   }
 
   rows[state.player.y][state.player.x] = "P";
@@ -227,6 +241,55 @@ export function boxAt(state, x, y) {
   return state.boxes.find(box => box.x === x && box.y === y) || null;
 }
 
+export function mirrorAt(state, x, y) {
+  return state.mirrors.find(mirror => mirror.x === x && mirror.y === y) || null;
+}
+
+export function adjacentMirror(state) {
+  const directions = [
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0]
+  ];
+
+  for (const [dx, dy] of directions) {
+    const mirror = mirrorAt(state, state.player.x + dx, state.player.y + dy);
+
+    if (mirror) {
+      return mirror;
+    }
+  }
+
+  return null;
+}
+
+export function rotateMirror(state, x, y) {
+  const mirror = mirrorAt(state, x, y);
+
+  if (!mirror) {
+    return state;
+  }
+
+  const mirrors = state.mirrors.map(item =>
+    item === mirror
+      ? { ...item, orientation: item.orientation === "/" ? "\\" : "/" }
+      : item
+  );
+
+  return {
+    ...state,
+    mirrors,
+    moves: state.moves + 1
+  };
+}
+
+export function rotateAdjacentMirror(state) {
+  const mirror = adjacentMirror(state);
+
+  return mirror ? rotateMirror(state, mirror.x, mirror.y) : state;
+}
+
 export function isDoorOpen(state) {
   let hasButton = false;
   let pressed = false;
@@ -296,10 +359,19 @@ export function beamPath(state) {
         break;
       }
 
-      if (tile === "M") {
-        [dx, dy] = [-dy, -dx];
-      } else if (tile === "N") {
-        [dx, dy] = [dy, dx];
+      if (tile === "M" || tile === "N") {
+        const mirror = mirrorAt(state, x, y);
+        const orientation = mirror
+          ? mirror.orientation
+          : tile === "M"
+            ? "/"
+            : "\\";
+
+        if (orientation === "/") {
+          [dx, dy] = [-dy, -dx];
+        } else {
+          [dx, dy] = [dy, dx];
+        }
       }
 
       x += dx;
@@ -417,6 +489,21 @@ export function solveRoom(state, maxStates = 120000) {
         queue.push(next);
       }
     }
+
+    const rotated = rotateAdjacentMirror(current);
+
+    if (rotated !== current) {
+      if (rotated.solved) {
+        return { solvable: true, moves: rotated.moves, states: seen.size };
+      }
+
+      const key = stateKey(rotated);
+
+      if (!seen.has(key)) {
+        seen.add(key);
+        queue.push(rotated);
+      }
+    }
   }
 
   return { solvable: false, moves: null, states: seen.size };
@@ -427,6 +514,10 @@ function stateKey(state) {
     .map(box => `${box.x},${box.y}`)
     .sort()
     .join("|");
+  const mirrors = state.mirrors
+    .map(mirror => `${mirror.x},${mirror.y}${mirror.orientation}`)
+    .sort()
+    .join("|");
 
-  return `${state.player.x},${state.player.y}|${boxes}`;
+  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}`;
 }

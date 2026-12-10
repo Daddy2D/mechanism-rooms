@@ -6,6 +6,8 @@ import {
   isDoorOpen,
   movePlayer,
   resetRoom,
+  rotateAdjacentMirror,
+  serializeRoom,
   solveRoom
 } from "../src/core/room.js";
 
@@ -222,5 +224,22 @@ describe("комната", () => {
 
     expect(next).toBe(room);
     expect(next.boxes).toEqual([{ x: 2, y: 1 }]);
+  });
+
+  it("поворот зеркала меняет луч и открывает дверь", () => {
+    const room = createRoom([
+      "########",
+      "#P...R.#",
+      "#..L.N.#",
+      "#.....D#",
+      "#.....X#",
+      "########"
+    ]);
+    const nearMirror = walk(room, ["right", "right", "right", "down"]);
+    const rotated = rotateAdjacentMirror(nearMirror);
+
+    expect(isDoorOpen(nearMirror)).toBe(false);
+    expect(isDoorOpen(rotated)).toBe(true);
+    expect(serializeRoom(rotated)[2][5]).toBe("M");
   });
 });

@@ -1,4 +1,4 @@
-import { TILE, beamPath, isDoorOpen, tileAt } from "./room.js";
+import { TILE, beamPath, isDoorOpen, mirrorAt, tileAt } from "./room.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -68,7 +68,13 @@ export function drawRoom(ctx, state) {
       }
 
       if (tile === "M" || tile === "N") {
-        drawMirror(ctx, px, py, tile === "M");
+        const mirror = mirrorAt(state, x, y);
+        drawMirror(
+          ctx,
+          px,
+          py,
+          mirror ? mirror.orientation === "/" : tile === "M"
+        );
       }
 
       if (tile === "R") {
