@@ -11,9 +11,11 @@ function readColors() {
     warm: styles.getPropertyValue("--surface-warm").trim() || "#ffef9f",
     fg: styles.getPropertyValue("--fg").trim() || "#1d1836",
     fg2: styles.getPropertyValue("--fg-2").trim() || "#4c426c",
+    muted: styles.getPropertyValue("--muted").trim() || "#796f91",
     border: styles.getPropertyValue("--border").trim() || "#eadfba",
     accent: styles.getPropertyValue("--accent").trim() || "#ff6b00",
-    success: styles.getPropertyValue("--success").trim() || "#2e9d57"
+    success: styles.getPropertyValue("--success").trim() || "#2e9d57",
+    danger: styles.getPropertyValue("--danger").trim() || "#e5484d"
   };
 }
 
@@ -56,6 +58,12 @@ export function drawEditor(ctx, rows, hover) {
         drawDoor(ctx, px, py);
       } else if (tile === "X") {
         drawExit(ctx, px, py);
+      } else if (tile === "L") {
+        drawLaser(ctx, px, py);
+      } else if (tile === "M" || tile === "N") {
+        drawMirror(ctx, px, py, tile === "M");
+      } else if (tile === "R") {
+        drawReceiver(ctx, px, py);
       }
     }
   }
@@ -133,5 +141,44 @@ function drawExit(ctx, px, py) {
   ctx.lineTo(px + TILE - 12, py + 22);
   ctx.lineTo(px + 18, py + 34);
   ctx.closePath();
+  ctx.fill();
+}
+
+function drawLaser(ctx, px, py) {
+  ctx.fillStyle = colors.fg2;
+  ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
+
+  ctx.fillStyle = colors.danger;
+  ctx.beginPath();
+  ctx.arc(px + TILE - 14, py + TILE / 2, 5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawMirror(ctx, px, py, slash) {
+  ctx.strokeStyle = colors.accent;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+
+  if (slash) {
+    ctx.moveTo(px + 14, py + TILE - 14);
+    ctx.lineTo(px + TILE - 14, py + 14);
+  } else {
+    ctx.moveTo(px + 14, py + 14);
+    ctx.lineTo(px + TILE - 14, py + TILE - 14);
+  }
+
+  ctx.stroke();
+}
+
+function drawReceiver(ctx, px, py) {
+  ctx.strokeStyle = colors.muted;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + TILE / 2, 13, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = colors.muted;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + TILE / 2, 6, 0, Math.PI * 2);
   ctx.fill();
 }

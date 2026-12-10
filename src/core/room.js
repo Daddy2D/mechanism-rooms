@@ -5,7 +5,7 @@
 // поэтому одну и ту же комнату можно сбросить без перезагрузки.
 
 export const TILE = 56;
-export const ROOM_CHARS = new Set(["#", ".", "P", "B", "b", "D", "X"]);
+export const ROOM_CHARS = new Set(["#", ".", "P", "B", "b", "D", "X", "L", "M", "N", "R"]);
 
 export const DEMO_ROOM = [
   "############",
@@ -155,9 +155,12 @@ export function validateRoomRows(rows) {
     const rowsText = rows.join("");
     const hasButton = rowsText.includes("b");
     const hasDoor = rowsText.includes("D");
+    const hasLaser = rowsText.includes("L");
+    const hasReceiver = rowsText.includes("R");
+    const hasMirror = rowsText.includes("M") || rowsText.includes("N");
 
-    if (hasDoor && !hasButton) {
-      warnings.push("Есть дверь, но нет кнопки: дверь не откроется.");
+    if (hasDoor && !hasButton && !hasReceiver) {
+      warnings.push("Есть дверь, но нет кнопки или приёмника: дверь не откроется.");
     }
 
     if (hasButton && !hasDoor) {
@@ -166,6 +169,18 @@ export function validateRoomRows(rows) {
 
     if (parsed.boxes.length > 0 && !hasButton) {
       warnings.push("Есть ящик, но нет кнопки.");
+    }
+
+    if (hasLaser && !hasReceiver) {
+      warnings.push("Есть лазер, но нет приёмника.");
+    }
+
+    if (hasReceiver && !hasLaser) {
+      warnings.push("Есть приёмник, но нет лазера.");
+    }
+
+    if (hasMirror && !hasLaser) {
+      warnings.push("Есть зеркало, но нет лазера.");
     }
   }
 
@@ -233,7 +248,70 @@ export function isDoorOpen(state) {
     }
   }
 
-  return hasButton && pressed;
+  const beam = beamPath(state);
+
+  return beam.powered || (hasButton && pressed);
+}
+
+export function beamPath(state) {
+  const path = [];
+  const lasers = [];
+
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      if (state.base[y][x] === "L") {
+        lasers.push({ x, y });
+      }
+    }
+  }
+
+  let powered = false;
+
+  for (const laser of lasers) {
+    let x = laser.x + 1;
+    let y = laser.y;
+    let dx = 1;
+    let dy = 0;
+    const visited = new Set();
+
+    for (let step = 0; step < state.width * state.height * 2; step++) {
+      const key = `${x},${y},${dx},${dy}`;
+
+      if (visited.has(key)) {
+        break;
+      }
+
+      visited.add(key);
+
+      const tile = tileAt(state, x, y);
+
+      if (tile === "#" || boxAt(state, x, y)) {
+        break;
+      }
+
+      path.push({ x, y });
+
+      if (tile === "R") {
+        powered = true;
+        break;
+      }
+
+      if (tile === "M") {
+        [dx, dy] = [-dy, -dx];
+      } else if (tile === "N") {
+        [dx, dy] = [dy, dx];
+      }
+
+      x += dx;
+      y += dy;
+
+      if (x < 0 || y < 0 || x >= state.width || y >= state.height) {
+        break;
+      }
+    }
+  }
+
+  return { path, powered };
 }
 
 function blocked(state, x, y) {

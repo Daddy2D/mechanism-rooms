@@ -1,4 +1,4 @@
-import { TILE, isDoorOpen, tileAt } from "./room.js";
+import { TILE, beamPath, isDoorOpen, tileAt } from "./room.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -62,14 +62,107 @@ export function drawRoom(ctx, state) {
       if (tile === "X") {
         drawExit(ctx, px, py);
       }
+
+      if (tile === "L") {
+        drawLaser(ctx, px, py);
+      }
+
+      if (tile === "M" || tile === "N") {
+        drawMirror(ctx, px, py, tile === "M");
+      }
+
+      if (tile === "R") {
+        drawReceiver(ctx, px, py, doorsOpen);
+      }
     }
   }
+
+  drawBeam(ctx, state);
 
   for (const box of state.boxes) {
     drawBox(ctx, box.x * TILE, box.y * TILE);
   }
 
   drawPlayer(ctx, state.player.x * TILE, state.player.y * TILE);
+}
+
+function drawBeam(ctx, state) {
+  const beam = beamPath(state);
+
+  if (beam.path.length === 0) {
+    return;
+  }
+
+  ctx.strokeStyle = beam.powered ? colors.success : colors.accent;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+
+  let previous = null;
+
+  for (const cell of beam.path) {
+    const x = cell.x * TILE + TILE / 2;
+    const y = cell.y * TILE + TILE / 2;
+
+    if (
+      !previous ||
+      Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) !== 1
+    ) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+
+    previous = cell;
+  }
+
+  ctx.stroke();
+}
+
+function drawLaser(ctx, px, py) {
+  ctx.fillStyle = colors.fg2;
+  ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
+
+  ctx.fillStyle = colors.danger;
+  ctx.beginPath();
+  ctx.arc(px + TILE - 14, py + TILE / 2, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = colors.danger;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(px + TILE - 10, py + TILE / 2);
+  ctx.lineTo(px + TILE - 2, py + TILE / 2);
+  ctx.stroke();
+}
+
+function drawMirror(ctx, px, py, slash) {
+  ctx.strokeStyle = colors.accent;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+
+  if (slash) {
+    ctx.moveTo(px + 14, py + TILE - 14);
+    ctx.lineTo(px + TILE - 14, py + 14);
+  } else {
+    ctx.moveTo(px + 14, py + 14);
+    ctx.lineTo(px + TILE - 14, py + TILE - 14);
+  }
+
+  ctx.stroke();
+}
+
+function drawReceiver(ctx, px, py, powered) {
+  ctx.strokeStyle = powered ? colors.success : colors.muted;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + TILE / 2, 13, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = powered ? colors.success : colors.muted;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + TILE / 2, 6, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function isPressed(state, x, y) {

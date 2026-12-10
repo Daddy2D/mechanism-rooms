@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEMO_ROOM,
+  beamPath,
   createRoom,
   isDoorOpen,
   movePlayer,
@@ -138,5 +139,46 @@ describe("комната", () => {
     );
 
     expect(result.solvable).toBe(false);
+  });
+
+  it("лазер через зеркало включает приёмник", () => {
+    const room = createRoom([
+      "########",
+      "#P...R.#",
+      "#..L.M.#",
+      "#......#",
+      "#.....X#",
+      "########"
+    ]);
+
+    expect(beamPath(room).powered).toBe(true);
+    expect(isDoorOpen(room)).toBe(true);
+  });
+
+  it("ящик перекрывает лазер", () => {
+    const room = createRoom([
+      "########",
+      "#P..LBR#",
+      "#......#",
+      "#.....X#",
+      "########"
+    ]);
+
+    expect(beamPath(room).powered).toBe(false);
+  });
+
+  it("лазер открывает дверь и комната решается", () => {
+    const result = solveRoom(
+      createRoom([
+        "########",
+        "#P...R.#",
+        "#..L.M.#",
+        "#.....D#",
+        "#.....X#",
+        "########"
+      ])
+    );
+
+    expect(result.solvable).toBe(true);
   });
 });

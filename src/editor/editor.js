@@ -20,7 +20,11 @@ const PALETTE = [
   { char: "B", name: "Ящик" },
   { char: "b", name: "Кнопка" },
   { char: "D", name: "Дверь" },
-  { char: "X", name: "Финиш" }
+  { char: "X", name: "Финиш" },
+  { char: "L", name: "Лазер" },
+  { char: "M", name: "Зеркало /" },
+  { char: "N", name: "Зеркало \\" },
+  { char: "R", name: "Приёмник" }
 ];
 
 const canvas = document.getElementById("editorCanvas");
