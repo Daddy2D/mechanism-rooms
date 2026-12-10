@@ -7,8 +7,11 @@
 export const TILE = 56;
 export const ROOM_CHARS = new Set([
   "#", ".", "P", "B", "b", "D", "d", "e", "f", "X",
-  "L", "J", "K", "M", "N", "R", "S", "T"
+  "L", "J", "K", "M", "N", "R", "S", "T",
+  "1", "2", "~", "%"
 ]);
+
+export const TELEPORT_CHARS = new Set(["1", "2"]);
 
 // Цвета хранятся в символах клетки: лазеры L/J/K, приёмники R/S/T.
 export const LASER_COLORS = {
@@ -53,6 +56,8 @@ export function parseRoomRows(rows) {
 
   let player = null;
   let exit = null;
+  let teleportOne = 0;
+  let teleportTwo = 0;
   const boxes = [];
   const mirrors = [];
   const lasers = [];
@@ -109,6 +114,14 @@ export function parseRoomRows(rows) {
         exit = { x, y };
       }
 
+      if (char === "1") {
+        teleportOne += 1;
+      }
+
+      if (char === "2") {
+        teleportTwo += 1;
+      }
+
       line.push(char);
     }
 
@@ -121,6 +134,10 @@ export function parseRoomRows(rows) {
 
   if (!exit) {
     throw new Error("В комнате нет финиша X.");
+  }
+
+  if (teleportOne + teleportTwo > 0 && (teleportOne !== 1 || teleportTwo !== 1)) {
+    throw new Error("Для телепорта нужны ровно две клетки: 1 и 2.");
   }
 
   return { base, width, height: rows.length, player, boxes, mirrors, lasers, exit };
@@ -214,6 +231,8 @@ export function validateRoomRows(rows) {
     const hasButton = rowsText.includes("b");
     const hasDoor = rowsText.includes("D");
     const hasAnyDoor = /[Ddef]/.test(rowsText);
+    const hasBridge = rowsText.includes("~");
+    const hasMovingWall = rowsText.includes("%");
     const hasLaser = /[LJK]/.test(rowsText);
     const hasReceiver = /[RST]/.test(rowsText);
     const hasMirror = rowsText.includes("M") || rowsText.includes("N");
@@ -222,8 +241,12 @@ export function validateRoomRows(rows) {
       warnings.push("Есть дверь, но нет кнопки или приёмника: дверь не откроется.");
     }
 
-    if (hasButton && !hasAnyDoor) {
-      warnings.push("Есть кнопка, но нет двери.");
+    if (hasButton && !hasAnyDoor && !hasBridge && !hasMovingWall) {
+      warnings.push("Есть кнопка, но нет двери, моста или стены.");
+    }
+
+    if ((hasBridge || hasMovingWall) && !hasButton) {
+      warnings.push("Есть мост или движущаяся стена, но нет кнопки.");
     }
 
     if (parsed.boxes.length > 0 && !hasButton) {
@@ -312,6 +335,54 @@ export function tileAt(state, x, y) {
 
 export function boxAt(state, x, y) {
   return state.boxes.find(box => box.x === x && box.y === y) || null;
+}
+
+export function buttonState(state) {
+  let total = 0;
+  let pressed = 0;
+
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      if (state.base[y][x] !== "b") {
+        continue;
+      }
+
+      total += 1;
+
+      if (
+        (state.player.x === x && state.player.y === y) ||
+        boxAt(state, x, y)
+      ) {
+        pressed += 1;
+      }
+    }
+  }
+
+  return {
+    total,
+    pressed,
+    all: total > 0 && pressed === total
+  };
+}
+
+export function teleportPair(state, x, y) {
+  const tile = tileAt(state, x, y);
+
+  if (!TELEPORT_CHARS.has(tile)) {
+    return null;
+  }
+
+  const target = tile === "1" ? "2" : "1";
+
+  for (let ty = 0; ty < state.height; ty++) {
+    for (let tx = 0; tx < state.width; tx++) {
+      if (state.base[ty][tx] === target) {
+        return { x: tx, y: ty };
+      }
+    }
+  }
+
+  return null;
 }
 
 export function mirrorAt(state, x, y) {
@@ -425,32 +496,13 @@ export function interactAdjacent(state) {
 }
 
 export function doorOpenMap(state) {
+  const buttons = buttonState(state);
   const beam = beamPath(state);
   const allReceivers =
     beam.receivers.length > 0 && beam.receivers.every(receiver => receiver.powered);
 
-  let hasButton = false;
-  let pressed = false;
-
-  for (let y = 0; y < state.height; y++) {
-    for (let x = 0; x < state.width; x++) {
-      if (state.base[y][x] !== "b") {
-        continue;
-      }
-
-      hasButton = true;
-
-      if (
-        (state.player.x === x && state.player.y === y) ||
-        boxAt(state, x, y)
-      ) {
-        pressed = true;
-      }
-    }
-  }
-
   const map = {
-    D: (hasButton && pressed) || allReceivers
+    D: buttons.all || allReceivers
   };
 
   for (const [tile, color] of Object.entries(DOOR_COLORS)) {
@@ -486,6 +538,7 @@ export function beamPath(state) {
 
   const paths = [];
   const allCells = [];
+  const buttons = buttonState(state);
 
   for (const laser of state.lasers) {
     const [startDx, startDy] = laser.dir || [1, 0];
@@ -509,8 +562,11 @@ export function beamPath(state) {
 
       if (
         tile === "#" ||
+        tile === "1" ||
+        tile === "2" ||
         tile === "D" ||
         DOOR_COLORS[tile] ||
+        (tile === "%" && !buttons.all) ||
         boxAt(state, x, y)
       ) {
         break;
@@ -570,7 +626,13 @@ const SOLID_TILES = new Set([
   "#", "L", "J", "K", "M", "N", "R", "S", "T"
 ]);
 
-function blocked(state, x, y, doors = doorOpenMap(state)) {
+function blocked(
+  state,
+  x,
+  y,
+  doors = doorOpenMap(state),
+  buttons = buttonState(state)
+) {
   const tile = tileAt(state, x, y);
 
   if (SOLID_TILES.has(tile)) {
@@ -579,6 +641,10 @@ function blocked(state, x, y, doors = doorOpenMap(state)) {
 
   if (tile === "D" || DOOR_COLORS[tile]) {
     return !doors[tile];
+  }
+
+  if (tile === "~" || tile === "%") {
+    return !buttons.all;
   }
 
   return false;
@@ -592,8 +658,9 @@ export function move(state, dx, dy) {
   const targetX = state.player.x + dx;
   const targetY = state.player.y + dy;
   const doors = doorOpenMap(state);
+  const buttons = buttonState(state);
 
-  if (blocked(state, targetX, targetY, doors)) {
+  if (blocked(state, targetX, targetY, doors, buttons)) {
     return state;
   }
 
@@ -603,11 +670,16 @@ export function move(state, dx, dy) {
   if (box) {
     const beyondX = targetX + dx;
     const beyondY = targetY + dy;
+    const beyondTile = tileAt(state, beyondX, beyondY);
 
     if (
-      blocked(state, beyondX, beyondY, doors) ||
+      blocked(state, beyondX, beyondY, doors, buttons) ||
       boxAt(state, beyondX, beyondY) ||
-      tileAt(state, beyondX, beyondY) === "X"
+      beyondTile === "X" ||
+      beyondTile === "1" ||
+      beyondTile === "2" ||
+      beyondTile === "~" ||
+      beyondTile === "%"
     ) {
       return state;
     }
@@ -617,9 +689,22 @@ export function move(state, dx, dy) {
     );
   }
 
+  let playerX = targetX;
+  let playerY = targetY;
+  const targetTile = tileAt(state, targetX, targetY);
+
+  if (targetTile === "1" || targetTile === "2") {
+    const pair = teleportPair(state, targetX, targetY);
+
+    if (pair) {
+      playerX = pair.x;
+      playerY = pair.y;
+    }
+  }
+
   const next = {
     ...state,
-    player: { x: targetX, y: targetY },
+    player: { x: playerX, y: playerY },
     boxes,
     moves: state.moves + 1
   };

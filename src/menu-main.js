@@ -1,17 +1,23 @@
 import "./styles/menu.css";
 import { CAMPAIGN_ROOMS } from "./data/campaign.js";
+import { CHALLENGE_ROOMS } from "./data/challenges.js";
 import {
   getCampaignProgress,
+  getChallengeProgress,
   getRooms,
   isCampaignRoomUnlocked,
-  resetCampaignProgress
+  resetCampaignProgress,
+  resetChallengeProgress
 } from "./core/storage.js";
 
 const campaignGrid = document.getElementById("campaignGrid");
+const challengeGrid = document.getElementById("challengeGrid");
 const customGrid = document.getElementById("customGrid");
 const customEmpty = document.getElementById("customEmpty");
 const progressText = document.getElementById("progressText");
+const challengeProgressText = document.getElementById("challengeProgressText");
 const resetButton = document.getElementById("resetProgress");
+const resetChallengesButton = document.getElementById("resetChallenges");
 
 function makeCard({ number, title, note, href, completed, locked }) {
   const element = document.createElement(href ? "a" : "div");
@@ -66,6 +72,25 @@ function render() {
     );
   });
 
+  const challengeProgress = getChallengeProgress();
+  const challengeCompleted = new Set(challengeProgress.completed);
+
+  challengeProgressText.textContent = `Пройдено испытаний: ${challengeCompleted.size} из ${CHALLENGE_ROOMS.length}`;
+  challengeGrid.innerHTML = "";
+
+  CHALLENGE_ROOMS.forEach((room, index) => {
+    challengeGrid.appendChild(
+      makeCard({
+        number: index + 1,
+        title: room.name,
+        note: room.note,
+        href: `index.html?challenge=${index}`,
+        completed: challengeCompleted.has(index),
+        locked: false
+      })
+    );
+  });
+
   const rooms = getRooms();
   customGrid.innerHTML = "";
   customEmpty.hidden = rooms.length > 0;
@@ -90,6 +115,15 @@ resetButton.addEventListener("click", () => {
   }
 
   resetCampaignProgress();
+  render();
+});
+
+resetChallengesButton.addEventListener("click", () => {
+  if (!confirm("Сбросить прогресс испытаний? Свои комнаты останутся.")) {
+    return;
+  }
+
+  resetChallengeProgress();
   render();
 });
 

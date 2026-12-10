@@ -64,6 +64,12 @@ export function drawEditor(ctx, rows, hover) {
         drawMirror(ctx, px, py, tile === "M");
       } else if (tile === "R" || tile === "S" || tile === "T") {
         drawReceiver(ctx, px, py, tile);
+      } else if (tile === "1" || tile === "2") {
+        drawTeleport(ctx, px, py, tile);
+      } else if (tile === "~") {
+        drawBridge(ctx, px, py);
+      } else if (tile === "%") {
+        drawMovingWall(ctx, px, py);
       }
     }
   }
@@ -194,4 +200,52 @@ function drawReceiver(ctx, px, py, tile) {
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, 6, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawTeleport(ctx, px, py, tile) {
+  const color = tile === "1" ? colors.accent : colors.success;
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + TILE / 2, TILE * 0.3, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + TILE / 2, TILE * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBridge(ctx, px, py) {
+  ctx.strokeStyle = colors.muted;
+  ctx.lineWidth = 4;
+  ctx.setLineDash([6, 5]);
+
+  for (let i = 0; i < 4; i++) {
+    const offset = 10 + i * 10;
+
+    ctx.beginPath();
+    ctx.moveTo(px + 8, py + offset);
+    ctx.lineTo(px + TILE - 8, py + offset);
+    ctx.stroke();
+  }
+
+  ctx.setLineDash([]);
+}
+
+function drawMovingWall(ctx, px, py) {
+  ctx.fillStyle = colors.fg2;
+  ctx.fillRect(px + 6, py + 6, TILE - 12, TILE - 12);
+  ctx.fillStyle = colors.fg;
+  ctx.fillRect(px + 10, py + 10, TILE - 20, TILE - 20);
+
+  ctx.strokeStyle = colors.warm;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(px + 18, py + TILE / 2);
+  ctx.lineTo(px + TILE - 18, py + TILE / 2);
+  ctx.moveTo(px + TILE / 2, py + 18);
+  ctx.lineTo(px + TILE / 2, py + TILE - 18);
+  ctx.stroke();
 }

@@ -12,10 +12,12 @@ import {
 } from "./core/room.js";
 import {
   completeCampaignRoom,
+  completeChallengeRoom,
   getRoom,
   isCampaignRoomUnlocked
 } from "./core/storage.js";
 import { CAMPAIGN_ROOMS } from "./data/campaign.js";
+import { CHALLENGE_ROOMS } from "./data/challenges.js";
 import { drawRoom } from "./core/render.js";
 
 const canvas = document.getElementById("roomCanvas");
@@ -29,6 +31,7 @@ const nextLink = document.getElementById("nextLink");
 const params = new URLSearchParams(window.location.search);
 let source = "demo";
 let campaignIndex = null;
+let challengeIndex = null;
 let savedRoom;
 let recorded = false;
 let history = [];
@@ -48,6 +51,20 @@ if (params.has("campaign")) {
 
   source = "campaign";
   savedRoom = CAMPAIGN_ROOMS[campaignIndex];
+} else if (params.has("challenge")) {
+  challengeIndex = Number(params.get("challenge"));
+
+  if (
+    !Number.isInteger(challengeIndex) ||
+    challengeIndex < 0 ||
+    challengeIndex >= CHALLENGE_ROOMS.length
+  ) {
+    window.location.replace("menu.html");
+    throw new Error("Испытание недоступно.");
+  }
+
+  source = "challenge";
+  savedRoom = CHALLENGE_ROOMS[challengeIndex];
 } else if (params.has("room")) {
   source = "custom";
   savedRoom = getRoom(params.get("room"));
@@ -60,7 +77,12 @@ const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
 let room = createRoom(initialRows);
 
 if (savedRoom) {
-  const prefix = source === "campaign" ? `${campaignIndex + 1}. ` : "";
+  const prefix =
+    source === "campaign"
+      ? `${campaignIndex + 1}. `
+      : source === "challenge"
+        ? `Испытание ${challengeIndex + 1}. `
+        : "";
   roomName.textContent = `${prefix}${savedRoom.name}`;
   document.title = `${savedRoom.name} — Комнаты`;
 }
@@ -91,14 +113,25 @@ function render() {
     status.className = "status ok";
     nextLink.hidden = false;
 
-    if (source === "campaign" && !recorded) {
-      completeCampaignRoom(campaignIndex);
-      recorded = true;
+    if (!recorded) {
+      if (source === "campaign") {
+        completeCampaignRoom(campaignIndex);
+        recorded = true;
+      } else if (source === "challenge") {
+        completeChallengeRoom(challengeIndex);
+        recorded = true;
+      }
     }
 
     if (source === "campaign" && campaignIndex + 1 < CAMPAIGN_ROOMS.length) {
       nextLink.textContent = "Следующая комната";
       nextLink.href = `index.html?campaign=${campaignIndex + 1}`;
+    } else if (
+      source === "challenge" &&
+      challengeIndex + 1 < CHALLENGE_ROOMS.length
+    ) {
+      nextLink.textContent = "Следующее испытание";
+      nextLink.href = `index.html?challenge=${challengeIndex + 1}`;
     } else {
       nextLink.textContent = "В меню";
       nextLink.href = "menu.html";

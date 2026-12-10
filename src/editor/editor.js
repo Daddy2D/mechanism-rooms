@@ -15,29 +15,40 @@ import { buildRoomPack, parseRoomPack } from "../core/room-pack.js";
 import { drawEditor } from "./draw.js";
 
 const PALETTE = [
-  { char: "#", name: "Стена" },
-  { char: ".", name: "Пол" },
-  { char: "P", name: "Игрок" },
-  { char: "B", name: "Ящик" },
-  { char: "b", name: "Кнопка" },
-  { char: "D", name: "Дверь" },
-  { char: "d", name: "Дверь красная" },
-  { char: "e", name: "Дверь оранжевая" },
-  { char: "f", name: "Дверь зелёная" },
-  { char: "X", name: "Финиш" },
-  { char: "L", name: "Лазер красный" },
-  { char: "J", name: "Лазер оранжевый" },
-  { char: "K", name: "Лазер зелёный" },
-  { char: "M", name: "Зеркало /" },
-  { char: "N", name: "Зеркало \\" },
-  { char: "R", name: "Приёмник красный" },
-  { char: "S", name: "Приёмник оранжевый" },
-  { char: "T", name: "Приёмник зелёный" }
+  { id: "wall", char: "#", name: "Стена" },
+  { id: "floor", char: ".", name: "Пол" },
+  { id: "player", char: "P", name: "Игрок" },
+  { id: "box", char: "B", name: "Ящик" },
+  { id: "button", char: "b", name: "Кнопка" },
+  { id: "door", char: "D", name: "Дверь" },
+  {
+    id: "colorDoor",
+    name: "Дверь цветная",
+    colors: { red: "d", orange: "e", green: "f" }
+  },
+  { id: "exit", char: "X", name: "Финиш" },
+  {
+    id: "laser",
+    name: "Лазер",
+    colors: { red: "L", orange: "J", green: "K" }
+  },
+  {
+    id: "receiver",
+    name: "Приёмник",
+    colors: { red: "R", orange: "S", green: "T" }
+  },
+  { id: "mirrorSlash", char: "M", name: "Зеркало /" },
+  { id: "mirrorBackslash", char: "N", name: "Зеркало \\" },
+  { id: "teleportOne", char: "1", name: "Телепорт 1" },
+  { id: "teleportTwo", char: "2", name: "Телепорт 2" },
+  { id: "bridge", char: "~", name: "Мост" },
+  { id: "movingWall", char: "%", name: "Движущаяся стена" }
 ];
 
 const canvas = document.getElementById("editorCanvas");
 const ctx = canvas.getContext("2d");
 const palette = document.getElementById("palette");
+const colorSelect = document.getElementById("tileColor");
 const nameInput = document.getElementById("roomName");
 const savedSelect = document.getElementById("savedRooms");
 const status = document.getElementById("status");
@@ -49,6 +60,8 @@ const importInput = document.getElementById("importInput");
 
 let rows = createEmptyRoom();
 let roomId = null;
+let selectedEntryId = "floor";
+let selectedColor = "red";
 let selectedTile = ".";
 let hover = null;
 let hoverKey = "";
@@ -164,7 +177,7 @@ function paint(cell, char) {
 
   const next = rows.map(row => row.split(""));
 
-  if (char === "P" || char === "X") {
+  if (char === "P" || char === "X" || char === "1" || char === "2") {
     for (const row of next) {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === char) {
@@ -180,6 +193,20 @@ function paint(cell, char) {
   draw();
 }
 
+function charFor(item, color = selectedColor) {
+  return item.colors ? item.colors[color] : item.char;
+}
+
+function selectedEntry() {
+  return PALETTE.find(item => item.id === selectedEntryId) || PALETTE[1];
+}
+
+function setEntry(item) {
+  selectedEntryId = item.id;
+  selectedTile = charFor(item);
+  updatePalette();
+}
+
 function buildPalette() {
   palette.innerHTML = "";
 
@@ -187,13 +214,10 @@ function buildPalette() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "palette-item";
-    button.dataset.tile = item.char;
-    button.innerHTML = `<span class="palette-letter">${item.char}</span><span>${item.name}</span>`;
+    button.dataset.entry = item.id;
+    button.innerHTML = `<span class="palette-letter"></span><span>${item.name}</span>`;
 
-    button.addEventListener("click", () => {
-      selectedTile = item.char;
-      updatePalette();
-    });
+    button.addEventListener("click", () => setEntry(item));
 
     palette.appendChild(button);
   }
@@ -203,7 +227,19 @@ function buildPalette() {
 
 function updatePalette() {
   for (const button of palette.querySelectorAll(".palette-item")) {
-    button.classList.toggle("active", button.dataset.tile === selectedTile);
+    const item = PALETTE.find(entry => entry.id === button.dataset.entry);
+
+    if (!item) {
+      continue;
+    }
+
+    const letter = button.querySelector(".palette-letter");
+
+    if (letter) {
+      letter.textContent = charFor(item);
+    }
+
+    button.classList.toggle("active", item.id === selectedEntryId);
   }
 }
 
@@ -527,6 +563,17 @@ canvas.addEventListener("contextmenu", event => event.preventDefault());
 
 nameInput.addEventListener("input", () => setDirty(true));
 savedSelect.addEventListener("change", loadSelected);
+colorSelect.addEventListener("change", () => {
+  selectedColor = colorSelect.value;
+
+  const item = selectedEntry();
+
+  if (item.colors) {
+    selectedTile = charFor(item);
+  }
+
+  updatePalette();
+});
 
 document.getElementById("newBtn").addEventListener("click", newRoom);
 document.getElementById("saveBtn").addEventListener("click", save);
@@ -570,8 +617,7 @@ window.addEventListener("keydown", event => {
   const digit = Number(event.code.replace("Digit", ""));
 
   if (!ctrl && digit >= 1 && digit <= PALETTE.length) {
-    selectedTile = PALETTE[digit - 1].char;
-    updatePalette();
+    setEntry(PALETTE[digit - 1]);
   }
 });
 
@@ -586,5 +632,6 @@ window.addEventListener("beforeunload", event => {
 
 buildPalette();
 refreshRooms();
+colorSelect.value = selectedColor;
 nameInput.value = "Моя комната";
 draw();

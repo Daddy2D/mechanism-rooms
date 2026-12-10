@@ -11,9 +11,12 @@ import {
   getRooms,
   saveRoom,
   completeCampaignRoom,
+  completeChallengeRoom,
   getCampaignProgress,
+  getChallengeProgress,
   isCampaignRoomUnlocked,
-  resetCampaignProgress
+  resetCampaignProgress,
+  resetChallengeProgress
 } from "../src/core/storage.js";
 
 const originalLocalStorage = globalThis.localStorage;
@@ -127,5 +130,20 @@ describe("прогресс кампании", () => {
     resetCampaignProgress();
 
     expect(getCampaignProgress().completed).toEqual([]);
+  });
+});
+
+describe("прогресс испытаний", () => {
+  it("отмечает и сбрасывает пройденные испытания", () => {
+    useStorage();
+
+    completeChallengeRoom(3);
+    completeChallengeRoom(1);
+
+    expect(getChallengeProgress().completed).toEqual([1, 3]);
+
+    resetChallengeProgress();
+
+    expect(getChallengeProgress().completed).toEqual([]);
   });
 });

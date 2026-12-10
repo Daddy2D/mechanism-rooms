@@ -9,6 +9,7 @@ import { validateRoomRows } from "./room.js";
 const STORAGE_KEY = "mechanismRooms.rooms.v1";
 // Кампания переделана, старый прогресс v1 к ней не относится.
 const CAMPAIGN_KEY = "mechanismRooms.campaign.v2";
+const CHALLENGE_KEY = "mechanismRooms.challenges.v1";
 const MAX_NAME = 40;
 
 function readAll() {
@@ -114,12 +115,12 @@ export function deleteRoom(id) {
 }
 
 // ============================================
-// ПРОГРЕСС КАМПАНИИ
+// ПРОГРЕСС КАМПАНИИ И ИСПЫТАНИЙ
 // ============================================
 
-export function getCampaignProgress() {
+function readProgress(key) {
   try {
-    const raw = JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || "{}");
+    const raw = JSON.parse(localStorage.getItem(key) || "{}");
     const completed = Array.isArray(raw.completed)
       ? raw.completed
           .map(Number)
@@ -132,8 +133,8 @@ export function getCampaignProgress() {
   }
 }
 
-export function completeCampaignRoom(index) {
-  const progress = getCampaignProgress();
+function addCompleted(key, index) {
+  const progress = readProgress(key);
 
   if (!progress.completed.includes(index)) {
     progress.completed.push(index);
@@ -141,23 +142,47 @@ export function completeCampaignRoom(index) {
   }
 
   try {
-    localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(progress));
+    localStorage.setItem(key, JSON.stringify(progress));
     return true;
   } catch (error) {
-    console.warn("Не удалось сохранить прогресс кампании:", error);
+    console.warn("Не удалось сохранить прогресс:", error);
     return false;
   }
 }
 
-export function resetCampaignProgress() {
+function removeProgress(key) {
   try {
-    localStorage.removeItem(CAMPAIGN_KEY);
+    localStorage.removeItem(key);
     return true;
   } catch {
     return false;
   }
 }
 
+export function getCampaignProgress() {
+  return readProgress(CAMPAIGN_KEY);
+}
+
+export function completeCampaignRoom(index) {
+  return addCompleted(CAMPAIGN_KEY, index);
+}
+
+export function resetCampaignProgress() {
+  return removeProgress(CAMPAIGN_KEY);
+}
+
 export function isCampaignRoomUnlocked(index, progress = getCampaignProgress()) {
   return index === 0 || progress.completed.includes(index - 1);
+}
+
+export function getChallengeProgress() {
+  return readProgress(CHALLENGE_KEY);
+}
+
+export function completeChallengeRoom(index) {
+  return addCompleted(CHALLENGE_KEY, index);
+}
+
+export function resetChallengeProgress() {
+  return removeProgress(CHALLENGE_KEY);
 }

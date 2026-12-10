@@ -11,7 +11,7 @@
       <div>
         <p class="eyebrow">Конструктор комнат</p>
         <h1>Комнаты</h1>
-        <p class="lead">Выбери комнату кампании или свою. Каждая следующая открывается после победы.</p>
+        <p class="lead">Выбери комнату кампании, испытание или свою. Каждая следующая комната кампании открывается после победы.</p>
       </div>
       <a class="button primary" href="editor.html">Редактор комнат</a>
     </header>
@@ -24,6 +24,16 @@
     <section>
       <h2>Кампания</h2>
       <div id="campaignGrid" class="room-grid"></div>
+    </section>
+
+    <section>
+      <h2>Испытания</h2>
+      <div class="progress-bar">
+        <span id="challengeProgressText">Пройдено испытаний: 0 из 10</span>
+        <button id="resetChallenges" type="button">Сбросить испытания</button>
+      </div>
+      <p class="lead">Сложные комнаты с телепортом, мостами и движущимися стенами. Можно проходить в любом порядке.</p>
+      <div id="challengeGrid" class="room-grid"></div>
     </section>
 
     <section>

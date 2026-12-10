@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEMO_ROOM,
   beamPath,
+  buttonState,
   createRoom,
   doorOpenMap,
   interactAdjacent,
@@ -394,5 +395,100 @@ describe("комната", () => {
     ]);
 
     expect(beamPath(room).receivers[0].powered).toBe(false);
+  });
+
+  it("дверь открывается только когда нажаты все кнопки", () => {
+    const room = createRoom([
+      "#########",
+      "#P.b.bD.#",
+      "#......X#",
+      "#########"
+    ]);
+    const one = { ...room, player: { x: 3, y: 1 } };
+    const both = {
+      ...room,
+      player: { x: 3, y: 1 },
+      boxes: [{ x: 5, y: 1 }]
+    };
+
+    expect(buttonState(one).all).toBe(false);
+    expect(doorOpenMap(one).D).toBe(false);
+    expect(buttonState(both).all).toBe(true);
+    expect(doorOpenMap(both).D).toBe(true);
+  });
+
+  it("телепорт переносит игрока на парную клетку", () => {
+    const room = createRoom([
+      "########",
+      "#P1..2X#",
+      "########"
+    ]);
+    const moved = movePlayer(room, "right");
+
+    expect(moved.player).toEqual({ x: 5, y: 1 });
+    expect(moved.moves).toBe(1);
+
+    const solved = movePlayer(moved, "right");
+
+    expect(solved.solved).toBe(true);
+  });
+
+  it("ящик нельзя толкнуть на телепорт", () => {
+    const room = createRoom([
+      "#########",
+      "#PB1..2X#",
+      "#########"
+    ]);
+    const next = movePlayer(room, "right");
+
+    expect(next).toBe(room);
+  });
+
+  it("телепорт требует ровно две клетки", () => {
+    expect(() =>
+      createRoom([
+        "#######",
+        "#P1..X#",
+        "#######"
+      ])
+    ).toThrow("телепорт");
+  });
+
+  it("мост проходим только при нажатой кнопке", () => {
+    const room = createRoom([
+      "#########",
+      "#P.b.~.X#",
+      "#########"
+    ]);
+    const ready = {
+      ...room,
+      player: { x: 4, y: 1 },
+      boxes: [{ x: 3, y: 1 }]
+    };
+    const crossed = movePlayer(ready, "right");
+
+    expect(buttonState(ready).all).toBe(true);
+    expect(crossed.player.x).toBe(5);
+
+    const noButton = createRoom([
+      "#######",
+      "#P.~.X#",
+      "#######"
+    ]);
+    const stuck = movePlayer(movePlayer(noButton, "right"), "right");
+
+    expect(stuck.player.x).toBe(2);
+  });
+
+  it("движущаяся стена перекрывает луч, пока кнопка не нажата", () => {
+    const room = createRoom([
+      "##########",
+      "#P.bL.%RX#",
+      "##########"
+    ]);
+    const pressed = { ...room, player: { x: 3, y: 1 } };
+
+    expect(beamPath(room).receivers[0].powered).toBe(false);
+    expect(beamPath(pressed).receivers[0].powered).toBe(true);
   });
 });
