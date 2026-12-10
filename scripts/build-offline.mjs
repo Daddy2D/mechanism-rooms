@@ -73,18 +73,28 @@ async function main() {
     let html = fs.readFileSync(page.html, "utf8");
     const before = html;
 
+    // Замена функцией, а не строкой: в бандле встречаются `$&`, `$'` и другие
+    // последовательности, которые String.replace принял бы за шаблон подстановки.
     html = html.replace(
       /<script type="module" src="[^"]+"><\/script>/,
-      `<script>\n${script}\n</script>`
+      () => `<script>\n${script}\n</script>`
     );
 
     if (html === before) {
       throw new Error(`Не нашёл точку входа в ${page.html}.`);
     }
 
+    if (html.includes('<script type="module"')) {
+      throw new Error(`В ${page.html} остался внешний module-скрипт.`);
+    }
+
+    if ((html.match(/<script/gi) || []).length !== 1) {
+      throw new Error(`В ${page.html} должен остаться ровно один скрипт.`);
+    }
+
     html = html.replace(
       "</head>",
-      `  <style>\n${tokens}\n${fonts}\n${css}\n</style>\n</head>`
+      () => `  <style>\n${tokens}\n${fonts}\n${css}\n</style>\n</head>`
     );
 
     fs.writeFileSync(path.join(OUT_DIR, page.html), html, "utf8");
