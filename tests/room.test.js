@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEMO_ROOM,
+  createRoom,
+  isDoorOpen,
+  movePlayer,
+  resetRoom
+} from "../src/core/room.js";
+
+function walk(room, directions) {
+  return directions.reduce((state, direction) => movePlayer(state, direction), room);
+}
+
+describe("комната", () => {
+  it("разбирает демо-комнату", () => {
+    const room = createRoom(DEMO_ROOM);
+
+    expect(room.width).toBe(12);
+    expect(room.height).toBe(7);
+    expect(room.player).toEqual({ x: 1, y: 1 });
+    expect(room.boxes).toEqual([{ x: 3, y: 2 }]);
+    expect(room.exit).toEqual({ x: 8, y: 5 });
+    expect(room.solved).toBe(false);
+  });
+
+  it("не пускает в стену", () => {
+    const room = createRoom(DEMO_ROOM);
+    const next = movePlayer(room, "left");
+
+    expect(next).toBe(room);
+    expect(next.moves).toBe(0);
+  });
+
+  it("толкает ящик на свободную клетку", () => {
+    const room = walk(createRoom(DEMO_ROOM), [
+      "right",
+      "right",
+      "down"
+    ]);
+
+    expect(room.player).toEqual({ x: 3, y: 2 });
+    expect(room.boxes).toEqual([{ x: 3, y: 3 }]);
+    expect(room.moves).toBe(3);
+  });
+
+  it("ящик на кнопке открывает дверь", () => {
+    const room = walk(createRoom(DEMO_ROOM), [
+      "right",
+      "right",
+      "down",
+      "down",
+      "down"
+    ]);
+
+    expect(room.boxes).toEqual([{ x: 3, y: 5 }]);
+    expect(isDoorOpen(room)).toBe(true);
+  });
+
+  it("закрытая дверь не пропускает", () => {
+    const room = createRoom([
+      "######",
+      "#P.DX#",
+      "######"
+    ]);
+    const next = movePlayer(movePlayer(room, "right"), "right");
+
+    expect(next.player).toEqual({ x: 2, y: 1 });
+    expect(next.moves).toBe(1);
+  });
+
+  it("открытая дверь пропускает", () => {
+    const room = createRoom([
+      "#######",
+      "#P.bD.#",
+      "#.....#",
+      "#....X#",
+      "#######"
+    ]);
+    const withButton = walk(room, ["right", "right"]);
+    const through = walk(withButton, ["right"]);
+
+    expect(isDoorOpen(withButton)).toBe(true);
+    expect(through.player.x).toBe(4);
+  });
+
+  it("финиш завершает комнату", () => {
+    const room = walk(createRoom(DEMO_ROOM), [
+      "right",
+      "right",
+      "down",
+      "down",
+      "down",
+      "up",
+      "right",
+      "right",
+      "right",
+      "right",
+      "down",
+      "down",
+      "right"
+    ]);
+
+    expect(room.solved).toBe(true);
+    expect(room.player).toEqual(room.exit);
+  });
+
+  it("сброс возвращает исходное состояние", () => {
+    const room = walk(createRoom(DEMO_ROOM), ["right", "right", "down"]);
+    const reset = resetRoom(room);
+
+    expect(reset.moves).toBe(0);
+    expect(reset.player).toEqual({ x: 1, y: 1 });
+    expect(reset.boxes).toEqual([{ x: 3, y: 2 }]);
+    expect(reset.solved).toBe(false);
+  });
+
+  it("требует ровно одного игрока и один финиш", () => {
+    expect(() => createRoom(["#####", "#PPX#", "#####"])).toThrow();
+    expect(() => createRoom(["#####", "#P..#", "#####"])).toThrow();
+    expect(() => createRoom(["###", "#P#", "###"])).toThrow();
+  });
+});

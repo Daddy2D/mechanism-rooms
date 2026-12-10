@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Комнаты — головоломки</title>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <p class="eyebrow">Конструктор комнат</p>
+      <h1>Комнаты</h1>
+      <p class="lead">
+        Проведи игрока к финишу. Ящик можно толкать, кнопка открывает двери,
+        пока на ней что-то стоит.
+      </p>
+    </header>
+
+    <section class="board">
+      <canvas id="roomCanvas" width="672" height="392"></canvas>
+      <div class="board-footer">
+        <span id="moves">Ходов: 0</span>
+        <span id="status" class="status">Найди способ открыть дверь.</span>
+      </div>
+    </section>
+
+    <footer class="controls">
+      <span>Стрелки или WASD — шаг</span>
+      <button id="resetBtn" type="button">Заново</button>
+      <span>R — сброс</span>
+    </footer>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

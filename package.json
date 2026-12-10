@@ -1,0 +1,24 @@
+{
+  "name": "mechanism-rooms",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Конструктор комнат-головоломок для занятий",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:offline": "node scripts/build-offline.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}
