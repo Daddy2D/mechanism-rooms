@@ -1,4 +1,12 @@
-import { TILE, beamPath, isDoorOpen, mirrorAt, tileAt } from "./room.js";
+import {
+  TILE,
+  LASER_COLORS,
+  RECEIVER_COLORS,
+  beamPath,
+  isDoorOpen,
+  mirrorAt,
+  tileAt
+} from "./room.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -30,6 +38,7 @@ export function drawRoom(ctx, state) {
   ctx.fillRect(0, 0, width, height);
 
   const doorsOpen = isDoorOpen(state);
+  const beam = beamPath(state);
 
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
@@ -63,8 +72,8 @@ export function drawRoom(ctx, state) {
         drawExit(ctx, px, py);
       }
 
-      if (tile === "L") {
-        drawLaser(ctx, px, py);
+      if (tile === "L" || tile === "J" || tile === "K") {
+        drawLaser(ctx, px, py, LASER_COLORS[tile]);
       }
 
       if (tile === "M" || tile === "N") {
@@ -77,8 +86,17 @@ export function drawRoom(ctx, state) {
         );
       }
 
-      if (tile === "R") {
-        drawReceiver(ctx, px, py, doorsOpen);
+      if (tile === "R" || tile === "S" || tile === "T") {
+        const receiver = beam.receivers.find(
+          item => item.x === x && item.y === y
+        );
+        drawReceiver(
+          ctx,
+          px,
+          py,
+          RECEIVER_COLORS[tile],
+          Boolean(receiver && receiver.powered)
+        );
       }
     }
   }
@@ -92,49 +110,66 @@ export function drawRoom(ctx, state) {
   drawPlayer(ctx, state.player.x * TILE, state.player.y * TILE);
 }
 
+function colorFor(color) {
+  return (
+    {
+      red: colors.danger,
+      orange: colors.accent,
+      green: colors.success
+    }[color] || colors.accent
+  );
+}
+
 function drawBeam(ctx, state) {
   const beam = beamPath(state);
 
-  if (beam.path.length === 0) {
+  if (beam.paths.length === 0) {
     return;
   }
 
-  ctx.strokeStyle = beam.powered ? colors.success : colors.accent;
   ctx.lineWidth = 4;
   ctx.lineCap = "round";
-  ctx.beginPath();
 
-  let previous = null;
-
-  for (const cell of beam.path) {
-    const x = cell.x * TILE + TILE / 2;
-    const y = cell.y * TILE + TILE / 2;
-
-    if (
-      !previous ||
-      Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) !== 1
-    ) {
-      ctx.moveTo(x, y);
-    } else {
-      ctx.lineTo(x, y);
+  for (const path of beam.paths) {
+    if (path.cells.length === 0) {
+      continue;
     }
 
-    previous = cell;
-  }
+    ctx.strokeStyle = colorFor(path.color);
+    ctx.beginPath();
 
-  ctx.stroke();
+    let previous = null;
+
+    for (const cell of path.cells) {
+      const x = cell.x * TILE + TILE / 2;
+      const y = cell.y * TILE + TILE / 2;
+
+      if (
+        !previous ||
+        Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) !== 1
+      ) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+
+      previous = cell;
+    }
+
+    ctx.stroke();
+  }
 }
 
-function drawLaser(ctx, px, py) {
+function drawLaser(ctx, px, py, color) {
   ctx.fillStyle = colors.fg2;
   ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
 
-  ctx.fillStyle = colors.danger;
+  ctx.fillStyle = colorFor(color);
   ctx.beginPath();
   ctx.arc(px + TILE - 14, py + TILE / 2, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = colors.danger;
+  ctx.strokeStyle = colorFor(color);
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(px + TILE - 10, py + TILE / 2);
@@ -158,17 +193,23 @@ function drawMirror(ctx, px, py, slash) {
   ctx.stroke();
 }
 
-function drawReceiver(ctx, px, py, powered) {
-  ctx.strokeStyle = powered ? colors.success : colors.muted;
+function drawReceiver(ctx, px, py, color, powered) {
+  ctx.strokeStyle = colorFor(color);
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, 13, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = powered ? colors.success : colors.muted;
+  ctx.fillStyle = powered ? colorFor(color) : colors.surface;
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, 6, 0, Math.PI * 2);
   ctx.fill();
+
+  if (!powered) {
+    ctx.strokeStyle = colorFor(color);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
 }
 
 function isPressed(state, x, y) {

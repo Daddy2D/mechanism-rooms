@@ -58,12 +58,12 @@ export function drawEditor(ctx, rows, hover) {
         drawDoor(ctx, px, py);
       } else if (tile === "X") {
         drawExit(ctx, px, py);
-      } else if (tile === "L") {
-        drawLaser(ctx, px, py);
+      } else if (tile === "L" || tile === "J" || tile === "K") {
+        drawLaser(ctx, px, py, tile);
       } else if (tile === "M" || tile === "N") {
         drawMirror(ctx, px, py, tile === "M");
-      } else if (tile === "R") {
-        drawReceiver(ctx, px, py);
+      } else if (tile === "R" || tile === "S" || tile === "T") {
+        drawReceiver(ctx, px, py, tile);
       }
     }
   }
@@ -144,11 +144,13 @@ function drawExit(ctx, px, py) {
   ctx.fill();
 }
 
-function drawLaser(ctx, px, py) {
+function drawLaser(ctx, px, py, tile) {
+  const color = tile === "L" ? colors.danger : tile === "J" ? colors.accent : colors.success;
+
   ctx.fillStyle = colors.fg2;
   ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
 
-  ctx.fillStyle = colors.danger;
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(px + TILE - 14, py + TILE / 2, 5, 0, Math.PI * 2);
   ctx.fill();
@@ -170,14 +172,16 @@ function drawMirror(ctx, px, py, slash) {
   ctx.stroke();
 }
 
-function drawReceiver(ctx, px, py) {
-  ctx.strokeStyle = colors.muted;
+function drawReceiver(ctx, px, py, tile) {
+  const color = tile === "R" ? colors.danger : tile === "S" ? colors.accent : colors.success;
+
+  ctx.strokeStyle = color;
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, 13, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = colors.muted;
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, 6, 0, Math.PI * 2);
   ctx.fill();

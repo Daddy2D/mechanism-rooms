@@ -242,4 +242,60 @@ describe("комната", () => {
     expect(isDoorOpen(rotated)).toBe(true);
     expect(serializeRoom(rotated)[2][5]).toBe("M");
   });
+
+  it("все приёмники должны быть включены", () => {
+    const room = createRoom([
+      "##########",
+      "#P..L.R.R#",
+      "#.......X#",
+      "##########"
+    ]);
+    const beam = beamPath(room);
+
+    expect(beam.receivers).toHaveLength(2);
+    expect(beam.receivers.filter(item => item.powered)).toHaveLength(1);
+    expect(isDoorOpen(room)).toBe(false);
+  });
+
+  it("приёмник не реагирует на чужой цвет", () => {
+    const room = createRoom([
+      "########",
+      "#P.L.SX#",
+      "########"
+    ]);
+
+    expect(beamPath(room).receivers[0].powered).toBe(false);
+    expect(isDoorOpen(room)).toBe(false);
+  });
+
+  it("лазеры разных цветов включают свои приёмники", () => {
+    const room = createRoom([
+      "############",
+      "#P.L.R.J.SX#",
+      "############"
+    ]);
+    const beam = beamPath(room);
+
+    expect(beam.receivers).toHaveLength(2);
+    expect(beam.receivers.every(item => item.powered)).toBe(true);
+    expect(isDoorOpen(room)).toBe(true);
+  });
+
+  it("одно зеркало отражает два луча разных цветов", () => {
+    const room = createRoom([
+      "############",
+      "#P....R....#",
+      "#..........#",
+      "#..L..M.S..#",
+      "#..........#",
+      "#..J..M....#",
+      "#.........X#",
+      "############"
+    ]);
+    const beam = beamPath(room);
+
+    expect(beam.paths).toHaveLength(2);
+    expect(beam.receivers).toHaveLength(2);
+    expect(beam.receivers.every(item => item.powered)).toBe(true);
+  });
 });

@@ -5,7 +5,23 @@
 // поэтому одну и ту же комнату можно сбросить без перезагрузки.
 
 export const TILE = 56;
-export const ROOM_CHARS = new Set(["#", ".", "P", "B", "b", "D", "X", "L", "M", "N", "R"]);
+export const ROOM_CHARS = new Set([
+  "#", ".", "P", "B", "b", "D", "X",
+  "L", "J", "K", "M", "N", "R", "S", "T"
+]);
+
+// Цвета хранятся в символах клетки: лазеры L/J/K, приёмники R/S/T.
+export const LASER_COLORS = {
+  L: "red",
+  J: "orange",
+  K: "green"
+};
+
+export const RECEIVER_COLORS = {
+  R: "red",
+  S: "orange",
+  T: "green"
+};
 
 export const DEMO_ROOM = [
   "############",
@@ -169,8 +185,8 @@ export function validateRoomRows(rows) {
     const rowsText = rows.join("");
     const hasButton = rowsText.includes("b");
     const hasDoor = rowsText.includes("D");
-    const hasLaser = rowsText.includes("L");
-    const hasReceiver = rowsText.includes("R");
+    const hasLaser = /[LJK]/.test(rowsText);
+    const hasReceiver = /[RST]/.test(rowsText);
     const hasMirror = rowsText.includes("M") || rowsText.includes("N");
 
     if (hasDoor && !hasButton && !hasReceiver) {
@@ -195,6 +211,20 @@ export function validateRoomRows(rows) {
 
     if (hasMirror && !hasLaser) {
       warnings.push("Есть зеркало, но нет лазера.");
+    }
+
+    for (const [receiverChar, color] of Object.entries(RECEIVER_COLORS)) {
+      if (!rowsText.includes(receiverChar)) {
+        continue;
+      }
+
+      const laserChar = Object.keys(LASER_COLORS).find(
+        key => LASER_COLORS[key] === color
+      );
+
+      if (laserChar && !rowsText.includes(laserChar)) {
+        warnings.push(`Приёмник «${color}» без лазера этого цвета.`);
+      }
     }
   }
 
@@ -291,6 +321,12 @@ export function rotateAdjacentMirror(state) {
 }
 
 export function isDoorOpen(state) {
+  const beam = beamPath(state);
+
+  if (beam.receivers.length > 0) {
+    return beam.powered;
+  }
+
   let hasButton = false;
   let pressed = false;
 
@@ -311,30 +347,41 @@ export function isDoorOpen(state) {
     }
   }
 
-  const beam = beamPath(state);
-
-  return beam.powered || (hasButton && pressed);
+  return hasButton && pressed;
 }
 
 export function beamPath(state) {
-  const path = [];
   const lasers = [];
+  const receivers = [];
 
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
-      if (state.base[y][x] === "L") {
-        lasers.push({ x, y });
+      const tile = state.base[y][x];
+
+      if (LASER_COLORS[tile]) {
+        lasers.push({ x, y, color: LASER_COLORS[tile] });
+      }
+
+      if (RECEIVER_COLORS[tile]) {
+        receivers.push({
+          x,
+          y,
+          color: RECEIVER_COLORS[tile],
+          powered: false
+        });
       }
     }
   }
 
-  let powered = false;
+  const paths = [];
+  const allCells = [];
 
   for (const laser of lasers) {
     let x = laser.x + 1;
     let y = laser.y;
     let dx = 1;
     let dy = 0;
+    const cells = [];
     const visited = new Set();
 
     for (let step = 0; step < state.width * state.height * 2; step++) {
@@ -352,10 +399,17 @@ export function beamPath(state) {
         break;
       }
 
-      path.push({ x, y });
+      cells.push({ x, y });
 
-      if (tile === "R") {
-        powered = true;
+      if (RECEIVER_COLORS[tile]) {
+        const receiver = receivers.find(
+          item => item.x === x && item.y === y
+        );
+
+        if (receiver && receiver.color === laser.color) {
+          receiver.powered = true;
+        }
+
         break;
       }
 
@@ -381,12 +435,23 @@ export function beamPath(state) {
         break;
       }
     }
+
+    paths.push({ color: laser.color, cells });
+    allCells.push(...cells);
   }
 
-  return { path, powered };
+  return {
+    path: allCells,
+    paths,
+    receivers,
+    powered:
+      receivers.length > 0 && receivers.every(receiver => receiver.powered)
+  };
 }
 
-const SOLID_TILES = new Set(["#", "L", "M", "N", "R"]);
+const SOLID_TILES = new Set([
+  "#", "L", "J", "K", "M", "N", "R", "S", "T"
+]);
 
 function blocked(state, x, y) {
   const tile = tileAt(state, x, y);

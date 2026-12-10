@@ -22,10 +22,14 @@ const PALETTE = [
   { char: "b", name: "Кнопка" },
   { char: "D", name: "Дверь" },
   { char: "X", name: "Финиш" },
-  { char: "L", name: "Лазер" },
+  { char: "L", name: "Лазер красный" },
+  { char: "J", name: "Лазер оранжевый" },
+  { char: "K", name: "Лазер зелёный" },
   { char: "M", name: "Зеркало /" },
   { char: "N", name: "Зеркало \\" },
-  { char: "R", name: "Приёмник" }
+  { char: "R", name: "Приёмник красный" },
+  { char: "S", name: "Приёмник оранжевый" },
+  { char: "T", name: "Приёмник зелёный" }
 ];
 
 const canvas = document.getElementById("editorCanvas");
