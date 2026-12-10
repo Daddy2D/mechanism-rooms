@@ -9,7 +9,11 @@ import {
   deleteRoom,
   getRoom,
   getRooms,
-  saveRoom
+  saveRoom,
+  completeCampaignRoom,
+  getCampaignProgress,
+  isCampaignRoomUnlocked,
+  resetCampaignProgress
 } from "../src/core/storage.js";
 
 const originalLocalStorage = globalThis.localStorage;
@@ -100,5 +104,28 @@ describe("хранилище комнат", () => {
     deleteRoom(room.id);
 
     expect(getRoom(room.id)).toBeNull();
+  });
+});
+
+describe("прогресс кампании", () => {
+  it("открывает первый уровень и закрывает второй до победы", () => {
+    useStorage();
+
+    expect(isCampaignRoomUnlocked(0)).toBe(true);
+    expect(isCampaignRoomUnlocked(1)).toBe(false);
+
+    completeCampaignRoom(0);
+
+    expect(isCampaignRoomUnlocked(1)).toBe(true);
+    expect(getCampaignProgress().completed).toEqual([0]);
+  });
+
+  it("сбрасывает прогресс", () => {
+    useStorage();
+    completeCampaignRoom(0);
+    completeCampaignRoom(2);
+    resetCampaignProgress();
+
+    expect(getCampaignProgress().completed).toEqual([]);
   });
 });

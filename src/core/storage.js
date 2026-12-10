@@ -7,6 +7,7 @@
 import { validateRoomRows } from "./room.js";
 
 const STORAGE_KEY = "mechanismRooms.rooms.v1";
+const CAMPAIGN_KEY = "mechanismRooms.campaign.v1";
 const MAX_NAME = 40;
 
 function readAll() {
@@ -109,4 +110,53 @@ export function deleteRoom(id) {
   const rooms = getRooms().filter(room => room.id !== id);
 
   return writeAll(rooms);
+}
+
+// ============================================
+// ПРОГРЕСС КАМПАНИИ
+// ============================================
+
+export function getCampaignProgress() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || "{}");
+    const completed = Array.isArray(raw.completed)
+      ? raw.completed
+          .map(Number)
+          .filter(index => Number.isInteger(index) && index >= 0)
+      : [];
+
+    return { completed: [...new Set(completed)].sort((a, b) => a - b) };
+  } catch {
+    return { completed: [] };
+  }
+}
+
+export function completeCampaignRoom(index) {
+  const progress = getCampaignProgress();
+
+  if (!progress.completed.includes(index)) {
+    progress.completed.push(index);
+    progress.completed.sort((a, b) => a - b);
+  }
+
+  try {
+    localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(progress));
+    return true;
+  } catch (error) {
+    console.warn("Не удалось сохранить прогресс кампании:", error);
+    return false;
+  }
+}
+
+export function resetCampaignProgress() {
+  try {
+    localStorage.removeItem(CAMPAIGN_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isCampaignRoomUnlocked(index, progress = getCampaignProgress()) {
+  return index === 0 || progress.completed.includes(index - 1);
 }

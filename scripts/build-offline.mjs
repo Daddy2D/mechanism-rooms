@@ -9,6 +9,7 @@ const FONTS_CSS = "src/styles/fonts.css";
 
 const PAGES = [
   { html: "index.html", entry: "src/main.js", css: "src/styles/main.css" },
+  { html: "menu.html", entry: "src/menu-main.js", css: "src/styles/menu.css" },
   { html: "editor.html", entry: "src/editor-main.js", css: "src/styles/editor.css" }
 ];
 
@@ -96,7 +97,7 @@ async function main() {
       "Комнаты",
       "",
       "1. Распакуй папку целиком.",
-      "2. Открой index.html двойным щелчком.",
+      "2. Открой menu.html двойным щелчком.",
       "3. Стрелки или WASD — шаг, R — заново.",
       "4. editor.html — редактор комнат.",
       ""

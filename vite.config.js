@@ -6,6 +6,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: "index.html",
+        menu: "menu.html",
         editor: "editor.html"
       }
     }

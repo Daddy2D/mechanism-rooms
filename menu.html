@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Комнаты — меню</title>
+</head>
+<body>
+  <main class="menu">
+    <header class="menu-header">
+      <div>
+        <p class="eyebrow">Конструктор комнат</p>
+        <h1>Комнаты</h1>
+        <p class="lead">Выбери комнату кампании или свою. Каждая следующая открывается после победы.</p>
+      </div>
+      <a class="button primary" href="editor.html">Редактор комнат</a>
+    </header>
+
+    <section class="progress-bar">
+      <span id="progressText">Пройдено: 0 из 10</span>
+      <button id="resetProgress" type="button">Сбросить прогресс</button>
+    </section>
+
+    <section>
+      <h2>Кампания</h2>
+      <div id="campaignGrid" class="room-grid"></div>
+    </section>
+
+    <section>
+      <h2>Свои комнаты</h2>
+      <p id="customEmpty" class="empty">Пока пусто. Собери комнату в редакторе.</p>
+      <div id="customGrid" class="room-grid"></div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/menu-main.js"></script>
+</body>
+</html>

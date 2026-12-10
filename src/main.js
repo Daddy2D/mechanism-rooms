@@ -6,7 +6,12 @@ import {
   movePlayer,
   resetRoom
 } from "./core/room.js";
-import { getRoom } from "./core/storage.js";
+import {
+  completeCampaignRoom,
+  getRoom,
+  isCampaignRoomUnlocked
+} from "./core/storage.js";
+import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { drawRoom } from "./core/render.js";
 
 const canvas = document.getElementById("roomCanvas");
@@ -15,15 +20,43 @@ const status = document.getElementById("status");
 const moves = document.getElementById("moves");
 const resetButton = document.getElementById("resetBtn");
 const roomName = document.getElementById("roomName");
+const nextLink = document.getElementById("nextLink");
 
 const params = new URLSearchParams(window.location.search);
-const savedRoom = getRoom(params.get("room") || "");
-const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
+let source = "demo";
+let campaignIndex = null;
+let savedRoom;
+let recorded = false;
 
+if (params.has("campaign")) {
+  campaignIndex = Number(params.get("campaign"));
+
+  if (
+    !Number.isInteger(campaignIndex) ||
+    campaignIndex < 0 ||
+    campaignIndex >= CAMPAIGN_ROOMS.length ||
+    !isCampaignRoomUnlocked(campaignIndex)
+  ) {
+    window.location.replace("menu.html");
+    throw new Error("Комната кампании недоступна.");
+  }
+
+  source = "campaign";
+  savedRoom = CAMPAIGN_ROOMS[campaignIndex];
+} else if (params.has("room")) {
+  source = "custom";
+  savedRoom = getRoom(params.get("room"));
+} else {
+  window.location.replace("menu.html");
+  throw new Error("Нет выбранной комнаты.");
+}
+
+const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
 let room = createRoom(initialRows);
 
 if (savedRoom) {
-  roomName.textContent = savedRoom.name;
+  const prefix = source === "campaign" ? `${campaignIndex + 1}. ` : "";
+  roomName.textContent = `${prefix}${savedRoom.name}`;
   document.title = `${savedRoom.name} — Комнаты`;
 }
 
@@ -37,7 +70,23 @@ function render() {
   if (room.solved) {
     status.textContent = "Комната решена!";
     status.className = "status ok";
+    nextLink.hidden = false;
+
+    if (source === "campaign" && !recorded) {
+      completeCampaignRoom(campaignIndex);
+      recorded = true;
+    }
+
+    if (source === "campaign" && campaignIndex + 1 < CAMPAIGN_ROOMS.length) {
+      nextLink.textContent = "Следующая комната";
+      nextLink.href = `index.html?campaign=${campaignIndex + 1}`;
+    } else {
+      nextLink.textContent = "В меню";
+      nextLink.href = "menu.html";
+    }
   } else {
+    nextLink.hidden = true;
+
     const hasDoor = room.base.some(row => row.includes("D"));
 
     if (!hasDoor) {
@@ -54,6 +103,7 @@ function render() {
 
 function reset() {
   room = resetRoom(room);
+  recorded = false;
   render();
 }
 

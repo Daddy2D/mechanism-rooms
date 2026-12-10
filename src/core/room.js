@@ -149,7 +149,7 @@ export function validateRoomRows(rows) {
 
   if (parsed) {
     if (parsed.boxes.length > 1) {
-      warnings.push("В MVP лучше один ящик: несколько ящиков пока не проверяются.");
+      warnings.push("Несколько ящиков: проверка решения может занять больше времени.");
     }
 
     const rowsText = rows.join("");
@@ -314,10 +314,12 @@ export function beamPath(state) {
   return { path, powered };
 }
 
+const SOLID_TILES = new Set(["#", "L", "M", "N", "R"]);
+
 function blocked(state, x, y) {
   const tile = tileAt(state, x, y);
 
-  if (tile === "#") {
+  if (SOLID_TILES.has(tile)) {
     return true;
   }
 

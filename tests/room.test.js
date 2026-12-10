@@ -181,4 +181,46 @@ describe("комната", () => {
 
     expect(result.solvable).toBe(true);
   });
+
+  it("зеркало и приёмник не пропускают игрока", () => {
+    const room = createRoom([
+      "########",
+      "#PM.R..#",
+      "#.....X#",
+      "########"
+    ]);
+
+    const next = movePlayer(room, "right");
+
+    expect(next).toBe(room);
+    expect(next.player.x).toBe(1);
+  });
+
+  it("игрок сам открывает дверь кнопкой", () => {
+    const room = createRoom([
+      "#######",
+      "#P.bD.#",
+      "#....X#",
+      "#######"
+    ]);
+
+    const onButton = walk(room, ["right", "right"]);
+    const through = walk(onButton, ["right"]);
+
+    expect(isDoorOpen(onButton)).toBe(true);
+    expect(through.player.x).toBe(4);
+  });
+
+  it("ящик не толкается сквозь зеркало", () => {
+    const room = createRoom([
+      "#######",
+      "#PBM.X#",
+      "#######"
+    ]);
+
+    const next = movePlayer(room, "right");
+
+    expect(next).toBe(room);
+    expect(next.boxes).toEqual([{ x: 2, y: 1 }]);
+  });
 });
