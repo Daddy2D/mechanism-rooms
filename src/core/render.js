@@ -9,12 +9,14 @@ import {
   beamPath,
   buttonState,
   doorOpenMap,
+  guardGazeCells,
   laserAt,
   mirrorAt,
   tileAt
 } from "./room.js";
 import { computeVisibility } from "./visibility.js";
 import { getTheme } from "./themes.js";
+import { drawEnemy, drawGuardGaze } from "./enemy-draw.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -159,6 +161,16 @@ export function drawRoom(ctx, state, time = 0) {
       if (tile === "%") {
         drawMovingWall(ctx, px, py, buttons.all);
       }
+    }
+  }
+
+  for (const enemy of state.enemies) {
+    drawEnemy(ctx, enemy.x * TILE, enemy.y * TILE, enemy, colors);
+  }
+
+  for (const enemy of state.enemies) {
+    if (enemy.type === "guard") {
+      drawGuardGaze(ctx, guardGazeCells(state, enemy).cells, colors, visible);
     }
   }
 

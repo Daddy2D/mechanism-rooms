@@ -1,0 +1,122 @@
+// ============================================
+// ОТРИСОВКА ВРАГОВ
+// ============================================
+// Общая для игры и редактора: страж смотрит в сторону,
+// патрульный показывает направление стрелкой.
+
+import { ENEMY_DIRECTIONS, TILE } from "./room.js";
+
+function dirVector(dir) {
+  return ENEMY_DIRECTIONS[dir] || ENEMY_DIRECTIONS.right;
+}
+
+function roundRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+}
+
+export function drawEnemy(ctx, px, py, enemy, colors) {
+  const cx = px + TILE / 2;
+  const cy = py + TILE / 2;
+  const [dx, dy] = dirVector(enemy.dir);
+  const body = enemy.type === "guard" ? colors.danger : colors.accent;
+  const detail = enemy.type === "guard" ? colors.surface : colors.fg2;
+
+  ctx.save();
+
+  ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+  ctx.beginPath();
+  ctx.ellipse(cx, py + TILE - 9, TILE * 0.28, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = body;
+  roundRect(ctx, px + 10, py + 10, TILE - 20, TILE - 20, 9);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+  roundRect(ctx, px + 13, py + 13, TILE - 26, 9, 5);
+  ctx.fill();
+
+  if (enemy.type === "guard") {
+    ctx.fillStyle = detail;
+    ctx.beginPath();
+    ctx.arc(cx + dx * 5, cy + dy * 5, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = colors.fg2;
+    ctx.beginPath();
+    ctx.arc(cx + dx * 7, cy + dy * 7, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = detail;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * 13, cy + dy * 13);
+    ctx.lineTo(cx + dx * 21, cy + dy * 21);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = detail;
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * 16, cy + dy * 16);
+    ctx.lineTo(cx - dx * 7 - dy * 8, cy - dy * 7 + dx * 8);
+    ctx.lineTo(cx - dx * 7 + dy * 8, cy - dy * 7 - dx * 8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = detail;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, py + TILE - 15);
+    ctx.lineTo(cx - 13, py + TILE - 10);
+    ctx.moveTo(cx + 9, py + TILE - 15);
+    ctx.lineTo(cx + 13, py + TILE - 10);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function drawGuardGaze(ctx, cells, colors, visible = null) {
+  if (cells.length === 0) {
+    return;
+  }
+
+  ctx.save();
+
+  if (visible) {
+    ctx.beginPath();
+
+    for (const key of visible) {
+      const [x, y] = key.split(",").map(Number);
+      ctx.rect(x * TILE, y * TILE, TILE, TILE);
+    }
+
+    ctx.clip();
+  }
+
+  ctx.fillStyle = colors.danger;
+  ctx.globalAlpha = 0.16;
+
+  for (const cell of cells) {
+    ctx.fillRect(cell.x * TILE, cell.y * TILE, TILE, TILE);
+  }
+
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = colors.danger;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+
+  for (const [index, cell] of cells.entries()) {
+    const x = cell.x * TILE + TILE / 2;
+    const y = cell.y * TILE + TILE / 2;
+
+    if (index === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+
+  ctx.stroke();
+  ctx.restore();
+}

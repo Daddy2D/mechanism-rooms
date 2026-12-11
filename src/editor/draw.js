@@ -1,4 +1,5 @@
-import { TILE } from "../core/room.js";
+import { ENEMY_CHARS, TILE } from "../core/room.js";
+import { drawEnemy } from "../core/enemy-draw.js";
 import { getTheme } from "../core/themes.js";
 
 let baseColors = null;
@@ -21,7 +22,13 @@ function readColors() {
   };
 }
 
-export function drawEditor(ctx, rows, hover, themeName = "classic") {
+export function drawEditor(
+  ctx,
+  rows,
+  hover,
+  themeName = "classic",
+  enemyDirs = {}
+) {
   const theme = getTheme(themeName);
   baseColors = baseColors || readColors();
   colors = { ...baseColors, ...theme };
@@ -79,6 +86,11 @@ export function drawEditor(ctx, rows, hover, themeName = "classic") {
         drawBridge(ctx, px, py);
       } else if (tile === "%") {
         drawMovingWall(ctx, px, py);
+      } else if (ENEMY_CHARS[tile]) {
+        drawEnemy(ctx, px, py, {
+          type: ENEMY_CHARS[tile],
+          dir: enemyDirs[`${x},${y}`] || "right"
+        }, colors);
       }
     }
   }
