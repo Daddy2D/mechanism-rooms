@@ -8,10 +8,18 @@ export const TILE = 56;
 export const ROOM_CHARS = new Set([
   "#", ".", "P", "B", "b", "D", "d", "e", "f", "X",
   "L", "J", "K", "M", "N", "R", "S", "T",
-  "1", "2", "~", "%"
+  "1", "2", "~", "%", "*", "r", "o", "g"
 ]);
 
 export const TELEPORT_CHARS = new Set(["1", "2"]);
+
+export const PRISM = "*";
+
+export const FILTER_COLORS = {
+  r: "red",
+  o: "orange",
+  g: "green"
+};
 
 // Цвета хранятся в символах клетки: лазеры L/J/K, приёмники R/S/T.
 export const LASER_COLORS = {
@@ -236,6 +244,8 @@ export function validateRoomRows(rows) {
     const hasLaser = /[LJK]/.test(rowsText);
     const hasReceiver = /[RST]/.test(rowsText);
     const hasMirror = rowsText.includes("M") || rowsText.includes("N");
+    const hasPrism = rowsText.includes(PRISM);
+    const hasFilter = /[rog]/.test(rowsText);
 
     if (hasDoor && !hasButton && !hasReceiver) {
       warnings.push("Есть дверь, но нет кнопки или приёмника: дверь не откроется.");
@@ -263,6 +273,24 @@ export function validateRoomRows(rows) {
 
     if (hasMirror && !hasLaser) {
       warnings.push("Есть зеркало, но нет лазера.");
+    }
+
+    if ((hasPrism || hasFilter) && !hasLaser) {
+      warnings.push("Есть призма или фильтр, но нет лазера.");
+    }
+
+    for (const [filterChar, color] of Object.entries(FILTER_COLORS)) {
+      if (!rowsText.includes(filterChar)) {
+        continue;
+      }
+
+      const laserChar = Object.keys(LASER_COLORS).find(
+        key => LASER_COLORS[key] === color
+      );
+
+      if (laserChar && !rowsText.includes(laserChar)) {
+        warnings.push(`Фильтр «${color}» без лазера этого цвета.`);
+      }
     }
 
     for (const [receiverChar, color] of Object.entries(RECEIVER_COLORS)) {
@@ -623,18 +651,30 @@ export function beamPath(state) {
   const paths = [];
   const allCells = [];
   const buttons = buttonState(state);
+  const queue = [];
 
   for (const laser of state.lasers) {
-    const [startDx, startDy] = laser.dir || [1, 0];
-    let x = laser.x + startDx;
-    let y = laser.y + startDy;
-    let dx = startDx;
-    let dy = startDy;
-    const cells = [];
-    const visited = new Set();
+    const [dx, dy] = laser.dir || [1, 0];
+
+    queue.push({
+      x: laser.x + dx,
+      y: laser.y + dy,
+      dx,
+      dy,
+      color: laser.color
+    });
+  }
+
+  const visited = new Set();
+  const maxRays = state.width * state.height * 6;
+
+  while (queue.length > 0 && paths.length < maxRays) {
+    const ray = queue.shift();
+    let { x, y, dx, dy, color } = ray;
+    const cells = ray.startCells ? ray.startCells.map(cell => ({ ...cell })) : [];
 
     for (let step = 0; step < state.width * state.height * 2; step++) {
-      const key = `${x},${y},${dx},${dy}`;
+      const key = `${x},${y},${dx},${dy},${color}`;
 
       if (visited.has(key)) {
         break;
@@ -663,7 +703,7 @@ export function beamPath(state) {
           item => item.x === x && item.y === y
         );
 
-        if (receiver && receiver.color === laser.color) {
+        if (receiver && receiver.color === color) {
           receiver.powered = true;
         }
 
@@ -683,6 +723,26 @@ export function beamPath(state) {
         } else {
           [dx, dy] = [dy, dx];
         }
+      } else if (tile === PRISM) {
+        for (const [nextDx, nextDy] of [
+          [-dy, dx],
+          [dy, -dx]
+        ]) {
+          queue.push({
+            x: x + nextDx,
+            y: y + nextDy,
+            dx: nextDx,
+            dy: nextDy,
+            color,
+            startCells: [{ x, y }]
+          });
+        }
+
+        break;
+      } else if (FILTER_COLORS[tile]) {
+        if (FILTER_COLORS[tile] !== color) {
+          break;
+        }
       }
 
       x += dx;
@@ -693,7 +753,7 @@ export function beamPath(state) {
       }
     }
 
-    paths.push({ color: laser.color, cells });
+    paths.push({ color, cells });
     allCells.push(...cells);
   }
 
@@ -707,7 +767,8 @@ export function beamPath(state) {
 }
 
 const SOLID_TILES = new Set([
-  "#", "L", "J", "K", "M", "N", "R", "S", "T"
+  "#", "L", "J", "K", "M", "N", "R", "S", "T",
+  PRISM, "r", "o", "g"
 ]);
 
 function blocked(

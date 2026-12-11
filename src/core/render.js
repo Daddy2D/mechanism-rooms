@@ -3,6 +3,8 @@ import {
   LASER_COLORS,
   RECEIVER_COLORS,
   DOOR_COLORS,
+  FILTER_COLORS,
+  PRISM,
   beamPath,
   buttonState,
   doorOpenMap,
@@ -102,6 +104,14 @@ export function drawRoom(ctx, state) {
           RECEIVER_COLORS[tile],
           Boolean(receiver && receiver.powered)
         );
+      }
+
+      if (tile === PRISM) {
+        drawPrism(ctx, px, py);
+      }
+
+      if (FILTER_COLORS[tile]) {
+        drawFilter(ctx, px, py, FILTER_COLORS[tile]);
       }
 
       if (tile === "1" || tile === "2") {
@@ -230,6 +240,31 @@ function drawReceiver(ctx, px, py, color, powered) {
     ctx.strokeStyle = colorFor(color);
     ctx.lineWidth = 2;
     ctx.stroke();
+  }
+}
+
+function drawPrism(ctx, px, py) {
+  ctx.fillStyle = colors.warm;
+  ctx.strokeStyle = colors.accent;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(px + TILE / 2, py + 10);
+  ctx.lineTo(px + TILE - 10, py + TILE - 10);
+  ctx.lineTo(px + 10, py + TILE - 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawFilter(ctx, px, py, color) {
+  const fill = colorFor(color);
+
+  ctx.fillStyle = colors.fg2;
+  ctx.fillRect(px + 8, py + 8, TILE - 16, TILE - 16);
+
+  ctx.fillStyle = fill;
+  for (let i = 0; i < 3; i++) {
+    ctx.fillRect(px + 14 + i * 10, py + 14, 5, TILE - 28);
   }
 }
 

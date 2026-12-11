@@ -491,4 +491,50 @@ describe("комната", () => {
     expect(beamPath(room).receivers[0].powered).toBe(false);
     expect(beamPath(pressed).receivers[0].powered).toBe(true);
   });
+
+  it("призма делит луч на два", () => {
+    const room = createRoom([
+      "#########",
+      "#P...R.X#",
+      "#..L.*..#",
+      "#....R..#",
+      "#.......#",
+      "#########"
+    ]);
+    const beam = beamPath(room);
+
+    expect(beam.receivers).toHaveLength(2);
+    expect(beam.receivers.every(receiver => receiver.powered)).toBe(true);
+    expect(beam.paths.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("фильтр пропускает только свой цвет", () => {
+    const pass = createRoom([
+      "##########",
+      "#P.L.r.RX#",
+      "##########"
+    ]);
+    const block = createRoom([
+      "##########",
+      "#P.L.o.RX#",
+      "##########"
+    ]);
+
+    expect(beamPath(pass).receivers[0].powered).toBe(true);
+    expect(beamPath(block).receivers[0].powered).toBe(false);
+  });
+
+  it("фильтр не пропускает игрока", () => {
+    const room = createRoom([
+      "#######",
+      "#P.r..#",
+      "#....X#",
+      "#######"
+    ]);
+    const near = movePlayer(room, "right");
+    const blocked = movePlayer(near, "right");
+
+    expect(near.player.x).toBe(2);
+    expect(blocked.player.x).toBe(2);
+  });
 });

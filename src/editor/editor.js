@@ -40,6 +40,12 @@ const PALETTE = [
     name: "Приёмник",
     colors: { red: "R", orange: "S", green: "T" }
   },
+  { id: "prism", char: "*", name: "Призма" },
+  {
+    id: "filter",
+    name: "Фильтр",
+    colors: { red: "r", orange: "o", green: "g" }
+  },
   { id: "mirrorSlash", char: "M", name: "Зеркало /" },
   { id: "mirrorBackslash", char: "N", name: "Зеркало \\" },
   { id: "teleportOne", char: "1", name: "Телепорт 1" },

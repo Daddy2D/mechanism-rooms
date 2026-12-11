@@ -64,6 +64,10 @@ export function drawEditor(ctx, rows, hover) {
         drawMirror(ctx, px, py, tile === "M");
       } else if (tile === "R" || tile === "S" || tile === "T") {
         drawReceiver(ctx, px, py, tile);
+      } else if (tile === "*") {
+        drawPrism(ctx, px, py);
+      } else if (tile === "r" || tile === "o" || tile === "g") {
+        drawFilter(ctx, px, py, tile);
       } else if (tile === "1" || tile === "2") {
         drawTeleport(ctx, px, py, tile);
       } else if (tile === "~") {
@@ -200,6 +204,32 @@ function drawReceiver(ctx, px, py, tile) {
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, 6, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawPrism(ctx, px, py) {
+  ctx.fillStyle = colors.warm;
+  ctx.strokeStyle = colors.accent;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(px + TILE / 2, py + 10);
+  ctx.lineTo(px + TILE - 10, py + TILE - 10);
+  ctx.lineTo(px + 10, py + TILE - 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawFilter(ctx, px, py, tile) {
+  const color =
+    tile === "r" ? colors.danger : tile === "o" ? colors.accent : colors.success;
+
+  ctx.fillStyle = colors.fg2;
+  ctx.fillRect(px + 8, py + 8, TILE - 16, TILE - 16);
+
+  ctx.fillStyle = color;
+  for (let i = 0; i < 3; i++) {
+    ctx.fillRect(px + 14 + i * 10, py + 14, 5, TILE - 28);
+  }
 }
 
 function drawTeleport(ctx, px, py, tile) {
