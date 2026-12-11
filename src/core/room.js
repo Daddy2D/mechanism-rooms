@@ -113,6 +113,30 @@ export function enemyAt(state, x, y) {
   return state.enemies.find(enemy => enemy.x === x && enemy.y === y) || null;
 }
 
+export function guardGazeCells(state, enemy) {
+  const [dx, dy] = ENEMY_DIRECTIONS[enemy.dir] || ENEMY_DIRECTIONS.right;
+  const cells = [];
+  let x = enemy.x + dx;
+  let y = enemy.y + dy;
+
+  while (x >= 0 && y >= 0 && x < state.width && y < state.height) {
+    if (blocked(state, x, y) || boxAt(state, x, y)) {
+      break;
+    }
+
+    cells.push({ x, y });
+
+    if (state.player.x === x && state.player.y === y) {
+      return { cells, seesPlayer: true };
+    }
+
+    x += dx;
+    y += dy;
+  }
+
+  return { cells, seesPlayer: false };
+}
+
 export const DEMO_ROOM = [
   "############",
   "#P....#....#",
@@ -657,7 +681,14 @@ function tick(state, next) {
     timer -= 1;
   }
 
-  return { ...next, timer };
+  const advanced = advanceEnemies({ ...next, timer });
+
+  return {
+    ...next,
+    timer,
+    enemies: advanced.enemies,
+    caught: advanced.caught || undefined
+  };
 }
 
 export function teleportPair(state, x, y) {
@@ -990,6 +1021,72 @@ export function beamPath(state) {
   };
 }
 
+const OPPOSITE_DIRECTION = {
+  right: "left",
+  down: "up",
+  left: "right",
+  up: "down"
+};
+
+const CLOCKWISE_DIRECTION = {
+  right: "down",
+  down: "left",
+  left: "up",
+  up: "right"
+};
+
+function advanceEnemies(state) {
+  let enemies = state.enemies.map(enemy => ({ ...enemy }));
+
+  for (let index = 0; index < enemies.length; index++) {
+    const enemy = enemies[index];
+
+    if (enemy.type !== "patrol") {
+      continue;
+    }
+
+    const [dx, dy] = ENEMY_DIRECTIONS[enemy.dir] || ENEMY_DIRECTIONS.right;
+    const x = enemy.x + dx;
+    const y = enemy.y + dy;
+    const occupied = enemies.some(
+      (other, otherIndex) =>
+        otherIndex !== index && other.x === x && other.y === y
+    );
+
+    if (occupied || blocked(state, x, y) || boxAt(state, x, y)) {
+      enemies[index] = { ...enemy, dir: OPPOSITE_DIRECTION[enemy.dir] };
+    } else {
+      enemies[index] = { ...enemy, x, y };
+    }
+  }
+
+  enemies = enemies.map(enemy =>
+    enemy.type === "guard"
+      ? { ...enemy, dir: CLOCKWISE_DIRECTION[enemy.dir] }
+      : enemy
+  );
+
+  const beam = beamPath({ ...state, enemies });
+  const beamCells = new Set(beam.path.map(cell => `${cell.x},${cell.y}`));
+
+  enemies = enemies.filter(
+    enemy => !beamCells.has(`${enemy.x},${enemy.y}`)
+  );
+
+  const nextState = { ...state, enemies };
+  const caught =
+    enemies.some(
+      enemy => enemy.x === state.player.x && enemy.y === state.player.y
+    ) ||
+    enemies.some(
+      enemy =>
+        enemy.type === "guard" &&
+        guardGazeCells(nextState, enemy).seesPlayer
+    );
+
+  return { enemies, caught };
+}
+
 const SOLID_TILES = new Set([
   "#", "L", "J", "K", "M", "N", "R", "S", "T",
   PRISM, "r", "o", "g"
@@ -1033,8 +1130,13 @@ export function move(state, dx, dy) {
     return state;
   }
 
+  if (enemyAt(state, targetX, targetY)) {
+    return { ...state, caught: true };
+  }
+
   const box = boxAt(state, targetX, targetY);
   let boxes = state.boxes;
+  let enemies = state.enemies;
   let playerTeleported = false;
 
   if (box) {
@@ -1073,6 +1175,12 @@ export function move(state, dx, dy) {
       boxTeleported = true;
     }
 
+    enemies = enemies.filter(
+      enemy =>
+        !(enemy.x === beyondX && enemy.y === beyondY) &&
+        !(boxTeleported && enemy.x === boxX && enemy.y === boxY)
+    );
+
     boxes = state.boxes.map(item =>
       item === box ? { x: boxX, y: boxY } : item
     );
@@ -1094,6 +1202,10 @@ export function move(state, dx, dy) {
         return state;
       }
 
+      if (enemyAt({ ...state, enemies }, pair.x, pair.y)) {
+        return { ...state, caught: true };
+      }
+
       playerX = pair.x;
       playerY = pair.y;
     }
@@ -1103,8 +1215,13 @@ export function move(state, dx, dy) {
     ...state,
     player: { x: playerX, y: playerY },
     boxes,
+    enemies,
     moves: state.moves + 1
   });
+
+  if (next.caught) {
+    return next;
+  }
 
   next.solved =
     next.player.x === next.exit.x && next.player.y === next.exit.y;
@@ -1147,6 +1264,10 @@ export function solveRoom(state, maxStates = 120000) {
         continue;
       }
 
+      if (next.caught) {
+        continue;
+      }
+
       if (next.solved) {
         return { solvable: true, moves: next.moves, states: seen.size };
       }
@@ -1162,6 +1283,10 @@ export function solveRoom(state, maxStates = 120000) {
     const rotated = interactAdjacent(current);
 
     if (rotated !== current) {
+      if (rotated.caught) {
+        continue;
+      }
+
       if (rotated.solved) {
         return { solvable: true, moves: rotated.moves, states: seen.size };
       }

@@ -690,4 +690,98 @@ describe("враги", () => {
       { x: 4, y: 1, type: "patrol", dir: "right" }
     ]);
   });
+
+  it("страж видит игрока по линии", () => {
+    const room = createRoom(
+      ["#########", "#P..G..X#", "#########"],
+      { enemyDirs: { "4,1": "left" } }
+    );
+
+    expect(guardGazeCells(room, room.enemies[0]).seesPlayer).toBe(true);
+  });
+
+  it("ящик и стена перекрывают взгляд стража", () => {
+    const room = createRoom(
+      ["#########", "#P.BG..X#", "#########"],
+      { enemyDirs: { "4,1": "left" } }
+    );
+
+    expect(guardGazeCells(room, room.enemies[0]).seesPlayer).toBe(false);
+  });
+
+  it("страж поворачивается после хода", () => {
+    const room = createRoom(
+      ["#########", "#P..G..X#", "#########"],
+      { enemyDirs: { "4,1": "up" } }
+    );
+    const next = movePlayer(room, "right");
+
+    expect(next.enemies[0].dir).toBe("right");
+  });
+
+  it("патрульный ходит по прямой", () => {
+    const room = createRoom(
+      ["#########", "#P.A...X#", "#########"],
+      { enemyDirs: { "3,1": "right" } }
+    );
+    const first = movePlayer(room, "right");
+    const second = movePlayer(first, "right");
+
+    expect(first.enemies[0].x).toBe(4);
+    expect(second.enemies[0].x).toBe(5);
+  });
+
+  it("игрок не может шагнуть во врага", () => {
+    const room = createRoom(
+      ["#######", "#PAG.X#", "#######"],
+      { enemyDirs: { "2,1": "right", "3,1": "right" } }
+    );
+    const next = movePlayer(room, "right");
+
+    expect(next.caught).toBe(true);
+    expect(room.player).toEqual({ x: 1, y: 1 });
+  });
+
+  it("ящик давит врага", () => {
+    const room = createRoom(
+      ["#########", "#PBA...X#", "#########"],
+      { enemyDirs: { "3,1": "right" } }
+    );
+    const next = movePlayer(room, "right");
+
+    expect(next.caught).toBeUndefined();
+    expect(next.enemies).toEqual([]);
+    expect(next.boxes).toEqual([{ x: 3, y: 1 }]);
+  });
+
+  it("лазер уничтожает врага", () => {
+    const room = createRoom(
+      ["#########", "#P.LAG.X#", "#########"],
+      { enemyDirs: { "4,1": "right", "5,1": "right" } }
+    );
+    const active = {
+      ...room,
+      lasers: room.lasers.map(laser => ({ ...laser, active: true }))
+    };
+    const next = movePlayer(active, "right");
+
+    expect(next.enemies).toEqual([]);
+  });
+
+  it("перебор находит решение с врагом", () => {
+    const result = solveRoom(
+      createRoom(
+        [
+          "#########",
+          "#P......#",
+          "#..A....#",
+          "#......X#",
+          "#########"
+        ],
+        { enemyDirs: { "3,2": "right" } }
+      )
+    );
+
+    expect(result.solvable).toBe(true);
+  });
 });
