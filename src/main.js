@@ -38,6 +38,7 @@ const resetButton = document.getElementById("resetBtn");
 const roomName = document.getElementById("roomName");
 const nextLink = document.getElementById("nextLink");
 const editLink = document.querySelector(".edit-link");
+const menuLink = document.querySelector(".menu-link");
 const musicButton = document.getElementById("musicBtn");
 
 const params = new URLSearchParams(window.location.search);
@@ -118,6 +119,8 @@ const editorReturnUrl = customRoomId
 if (customRoomId) {
   editLink.href = editorReturnUrl;
   editLink.textContent = "Вернуться в редактор";
+  menuLink.href = editorReturnUrl;
+  menuLink.textContent = "← В редактор";
 }
 
 const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
