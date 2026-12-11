@@ -36,10 +36,11 @@ function readColors() {
 let baseColors = null;
 let colors = null;
 
-export function drawRoom(ctx, state) {
+export function drawRoom(ctx, state, time = 0) {
   const theme = getTheme(state.theme);
   baseColors = baseColors || readColors();
   colors = { ...baseColors, ...theme };
+  const now = Number.isFinite(time) ? time : 0;
 
   const width = state.width * TILE;
   const height = state.height * TILE;
@@ -119,7 +120,8 @@ export function drawRoom(ctx, state) {
           py,
           LASER_COLORS[tile],
           laser ? laser.dir : [1, 0],
-          Boolean(laser && laser.active)
+          Boolean(laser && laser.active),
+          now
         );
       }
 
@@ -154,8 +156,8 @@ export function drawRoom(ctx, state) {
         drawFilter(ctx, px, py, FILTER_COLORS[tile]);
       }
 
-      if (tile === "1" || tile === "2") {
-        drawTeleport(ctx, px, py, tile);
+      if (tile === "1" || tile === "2" || tile === "3" || tile === "4" || tile === "5" || tile === "6") {
+        drawTeleport(ctx, px, py, tile, now);
       }
 
       if (tile === "~") {
@@ -168,10 +170,14 @@ export function drawRoom(ctx, state) {
     }
   }
 
-  drawBeam(ctx, state, visible);
+  drawBeam(ctx, state, visible, now);
 
   for (const box of state.boxes) {
     drawBox(ctx, box.x * TILE, box.y * TILE);
+  }
+
+  if (theme.decoration === "snow") {
+    drawSnow(ctx, state, now);
   }
 
   if (visible) {
@@ -224,7 +230,7 @@ function drawWall(ctx, px, py, theme) {
   }
 }
 
-function drawBeam(ctx, state, visible = null) {
+function drawBeam(ctx, state, visible = null, time = 0) {
   const beam = beamPath(state);
 
   if (beam.paths.length === 0) {
@@ -243,7 +249,10 @@ function drawBeam(ctx, state, visible = null) {
     ctx.clip();
   }
 
-  ctx.lineWidth = 4;
+  const pulse = 0.75 + 0.25 * Math.sin(time / 180);
+
+  ctx.lineWidth = 3 + pulse * 2;
+  ctx.globalAlpha = 0.8 + pulse * 0.2;
   ctx.lineCap = "round";
 
   for (const path of beam.paths) {
@@ -275,9 +284,33 @@ function drawBeam(ctx, state, visible = null) {
     ctx.stroke();
   }
 
+  ctx.globalAlpha = 1;
+
   if (visible) {
     ctx.restore();
   }
+}
+
+function drawSnow(ctx, state, time) {
+  const width = state.width * TILE;
+  const height = state.height * TILE;
+
+  ctx.save();
+  ctx.fillStyle = colors.surface;
+
+  for (let i = 0; i < 42; i++) {
+    const speed = 0.018 + (i % 4) * 0.006;
+    const drift = 0.012 + (i % 3) * 0.008;
+    const x = (i * 97 + time * drift) % width;
+    const y = (i * 53 + time * speed) % height;
+
+    ctx.globalAlpha = 0.28 + ((i % 5) * 0.06);
+    ctx.beginPath();
+    ctx.arc(x, y, 1.5 + (i % 3) * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
 }
 
 function drawFog(ctx, state, visible) {
@@ -300,11 +333,21 @@ function drawFog(ctx, state, visible) {
   ctx.restore();
 }
 
-function drawLaser(ctx, px, py, color, dir = [1, 0], active = true) {
+function drawLaser(ctx, px, py, color, dir = [1, 0], active = true, time = 0) {
   const [dx, dy] = dir;
   const cx = px + TILE / 2;
   const cy = py + TILE / 2;
   const beamColor = active ? colorFor(color) : colors.muted;
+
+  if (active) {
+    ctx.save();
+    ctx.globalAlpha = 0.2 + 0.12 * Math.sin(time / 220);
+    ctx.fillStyle = beamColor;
+    ctx.beginPath();
+    ctx.arc(cx, cy, TILE * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   ctx.fillStyle = colors.fg2;
   ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
@@ -389,21 +432,35 @@ function isPressed(state, x, y) {
   );
 }
 
-function drawTeleport(ctx, px, py, tile) {
+function drawTeleport(ctx, px, py, tile, time = 0) {
   const pair = Math.ceil(Number(tile) / 2);
   const color = [colors.accent, colors.success, colors.danger][
     (pair - 1) % 3
   ];
+  const cx = px + TILE / 2;
+  const cy = py + TILE / 2;
+  const angle = (time / 650 + pair * 1.7) % (Math.PI * 2);
 
   ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.75;
+  ctx.beginPath();
+  ctx.arc(cx, cy, TILE * 0.3, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.globalAlpha = 1;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.arc(px + TILE / 2, py + TILE / 2, TILE * 0.3, 0, Math.PI * 2);
+  ctx.arc(cx, cy, TILE * 0.24, angle, angle + Math.PI * 0.8);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, TILE * 0.24, angle + Math.PI, angle + Math.PI * 1.8);
   ctx.stroke();
 
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(px + TILE / 2, py + TILE / 2, TILE * 0.12, 0, Math.PI * 2);
+  ctx.arc(cx, cy, TILE * 0.12, 0, Math.PI * 2);
   ctx.fill();
 }
 

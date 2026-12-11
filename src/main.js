@@ -40,6 +40,9 @@ const nextLink = document.getElementById("nextLink");
 const musicButton = document.getElementById("musicBtn");
 
 const params = new URLSearchParams(window.location.search);
+const reduceMotion =
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let source = "demo";
 let campaignIndex = null;
 let challengeIndex = null;
@@ -193,10 +196,23 @@ function elapsedSeconds() {
   return Math.max(0, Math.round((Date.now() - startedAt) / 1000));
 }
 
+function drawScene(time = 0) {
+  const width = room.width * 56;
+  const height = room.height * 56;
+
+  if (canvas.width !== width) {
+    canvas.width = width;
+  }
+
+  if (canvas.height !== height) {
+    canvas.height = height;
+  }
+
+  drawRoom(ctx, room, time);
+}
+
 function render() {
-  canvas.width = room.width * 56;
-  canvas.height = room.height * 56;
-  drawRoom(ctx, room);
+  drawScene(reduceMotion ? 0 : performance.now());
 
   moves.textContent = `Ходов: ${room.moves}`;
   timeElement.textContent = `Время: ${formatTime(elapsedSeconds())}`;
@@ -373,5 +389,20 @@ setInterval(() => {
     timeElement.textContent = `Время: ${formatTime(elapsedSeconds())}`;
   }
 }, 1000);
+
+if (!reduceMotion) {
+  let lastFrame = 0;
+
+  const frame = time => {
+    if (time - lastFrame >= 33) {
+      lastFrame = time;
+      drawScene(time);
+    }
+
+    requestAnimationFrame(frame);
+  };
+
+  requestAnimationFrame(frame);
+}
 
 render();
