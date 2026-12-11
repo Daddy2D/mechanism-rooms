@@ -1,17 +1,20 @@
 import "./styles/menu.css";
 import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { CHALLENGE_ROOMS } from "./data/challenges.js";
+import { ECHO_ROOMS } from "./data/echoes.js";
 import { GUARDS_ROOMS } from "./data/guards.js";
 import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import {
   getCampaignProgress,
   getChallengeProgress,
+  getEchoesProgress,
   getGuardsProgress,
   getRooms,
   getWorkshopProgress,
   isCampaignRoomUnlocked,
   resetCampaignProgress,
   resetChallengeProgress,
+  resetEchoesProgress,
   resetGuardsProgress,
   resetWorkshopProgress
 } from "./core/storage.js";
@@ -21,16 +24,19 @@ const campaignGrid = document.getElementById("campaignGrid");
 const challengeGrid = document.getElementById("challengeGrid");
 const workshopGrid = document.getElementById("workshopGrid");
 const guardsGrid = document.getElementById("guardsGrid");
+const echoesGrid = document.getElementById("echoesGrid");
 const customGroups = document.getElementById("customGroups");
 const customEmpty = document.getElementById("customEmpty");
 const progressText = document.getElementById("progressText");
 const challengeProgressText = document.getElementById("challengeProgressText");
 const workshopProgressText = document.getElementById("workshopProgressText");
 const guardsProgressText = document.getElementById("guardsProgressText");
+const echoesProgressText = document.getElementById("echoesProgressText");
 const resetButton = document.getElementById("resetProgress");
 const resetChallengesButton = document.getElementById("resetChallenges");
 const resetWorkshopButton = document.getElementById("resetWorkshop");
 const resetGuardsButton = document.getElementById("resetGuards");
+const resetEchoesButton = document.getElementById("resetEchoes");
 
 function starsText(result) {
   if (!result) {
@@ -170,6 +176,25 @@ function render() {
     );
   });
 
+  const echoesProgress = getEchoesProgress();
+
+  echoesProgressText.textContent = `Пройдено: ${progressSummary(echoesProgress, ECHO_ROOMS.length)}`;
+  echoesGrid.innerHTML = "";
+
+  ECHO_ROOMS.forEach((room, index) => {
+    echoesGrid.appendChild(
+      makeCard({
+        number: index + 1,
+        title: room.name,
+        note: room.note,
+        href: `index.html?echoes=${index}`,
+        completed: echoesProgress.completed.includes(index),
+        locked: false,
+        result: echoesProgress.results[index]
+      })
+    );
+  });
+
   const rooms = getRooms();
   customGroups.innerHTML = "";
   customEmpty.hidden = rooms.length > 0;
@@ -261,6 +286,15 @@ resetGuardsButton.addEventListener("click", () => {
   }
 
   resetGuardsProgress();
+  render();
+});
+
+resetEchoesButton.addEventListener("click", () => {
+  if (!confirm("Сбросить прогресс эха? Свои комнаты останутся.")) {
+    return;
+  }
+
+  resetEchoesProgress();
   render();
 });
 

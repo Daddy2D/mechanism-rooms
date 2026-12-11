@@ -25,8 +25,10 @@ export const ROOM_CHARS = new Set([
   "#", ".", "P", "B", "b", "D", "d", "e", "f", "t", "X",
   "L", "J", "K", "M", "N", "R", "S", "T",
   "1", "2", "3", "4", "5", "6", "~", "%", "*", "r", "o", "g",
-  "u", "v", "w", "G", "A"
+  "u", "v", "w", "G", "A", "Q"
 ]);
+
+export const ECHO = "Q";
 
 export const TELEPORT_CHARS = new Set(["1", "2", "3", "4", "5", "6"]);
 
@@ -175,6 +177,7 @@ export function parseRoomRows(rows, options = {}) {
 
   let player = null;
   let exit = null;
+  let echo = null;
   const teleportCounts = {};
   const boxes = [];
   const mirrors = [];
@@ -204,6 +207,16 @@ export function parseRoomRows(rows, options = {}) {
 
       if (char === "B") {
         boxes.push({ x, y });
+        line.push(".");
+        continue;
+      }
+
+      if (char === ECHO) {
+        if (echo) {
+          throw new Error("В комнате может быть только одно эхо.");
+        }
+
+        echo = { x, y, move: null };
         line.push(".");
         continue;
       }
@@ -283,7 +296,18 @@ export function parseRoomRows(rows, options = {}) {
     }
   }
 
-  return { base, width, height: rows.length, player, boxes, mirrors, lasers, enemies, exit };
+  return {
+    base,
+    width,
+    height: rows.length,
+    player,
+    boxes,
+    mirrors,
+    lasers,
+    enemies,
+    echo,
+    exit
+  };
 }
 
 export function createRoom(rows, options = {}) {
@@ -302,6 +326,7 @@ export function createRoom(rows, options = {}) {
     mirrors: parsed.mirrors.map(mirror => ({ ...mirror })),
     lasers: parsed.lasers.map(laser => ({ ...laser, dir: [...laser.dir] })),
     enemies: parsed.enemies.map(enemy => ({ ...enemy })),
+    echo: parsed.echo ? { ...parsed.echo } : null,
     enemyDirs: sanitizeEnemyDirs(rows, options.enemyDirs),
     exit: { ...parsed.exit },
     randomLasers: Boolean(options.randomLasers),
@@ -349,6 +374,10 @@ export function serializeRoom(state) {
 
   for (const enemy of state.enemies) {
     rows[enemy.y][enemy.x] = enemy.type === "guard" ? "G" : "A";
+  }
+
+  if (state.echo) {
+    rows[state.echo.y][state.echo.x] = ECHO;
   }
 
   rows[state.player.y][state.player.x] = "P";
@@ -510,6 +539,12 @@ export function validateRoomRows(rows, options = {}) {
       );
     }
 
+    if (options.fog && parsed.echo) {
+      errors.push(
+        "Туман и эхо несовместимы: эха не видно. Убери туман или эхо."
+      );
+    }
+
     const state = createRoom(rows, { enemyDirs: options.enemyDirs });
 
     if (
@@ -658,6 +693,12 @@ export function boxAt(state, x, y) {
   return state.boxes.find(box => box.x === x && box.y === y) || null;
 }
 
+export function echoAt(state, x, y) {
+  return state.echo && state.echo.x === x && state.echo.y === y
+    ? state.echo
+    : null;
+}
+
 export function buttonState(state) {
   let total = 0;
   let pressed = 0;
@@ -672,7 +713,8 @@ export function buttonState(state) {
 
       if (
         (state.player.x === x && state.player.y === y) ||
-        boxAt(state, x, y)
+        boxAt(state, x, y) ||
+        echoAt(state, x, y)
       ) {
         pressed += 1;
       }
@@ -700,7 +742,8 @@ export function coloredButtonState(state, color) {
 
       if (
         (state.player.x === x && state.player.y === y) ||
-        boxAt(state, x, y)
+        boxAt(state, x, y) ||
+        echoAt(state, x, y)
       ) {
         pressed += 1;
       }
@@ -714,9 +757,38 @@ export function coloredButtonState(state, color) {
   };
 }
 
-function tick(state, next) {
+function advanceEcho(state, next, action = null) {
+  const echo = state.echo;
+
+  if (!echo) {
+    return { echo: null, caught: false };
+  }
+
+  let x = echo.x;
+  let y = echo.y;
+
+  if (echo.move && ENEMY_DIRECTIONS[echo.move]) {
+    const [dx, dy] = ENEMY_DIRECTIONS[echo.move];
+    const targetX = x + dx;
+    const targetY = y + dy;
+
+    if (!blocked(next, targetX, targetY) && !boxAt(next, targetX, targetY)) {
+      x = targetX;
+      y = targetY;
+    }
+  }
+
+  return {
+    echo: { x, y, move: action || null },
+    caught: x === next.player.x && y === next.player.y
+  };
+}
+
+function tick(state, next, action = null) {
+  const echoResult = advanceEcho(state, next, action);
+  const withEcho = { ...next, echo: echoResult.echo };
   const before = buttonState(state).all;
-  const after = buttonState(next).all;
+  const after = buttonState(withEcho).all;
   let timer = state.timer || 0;
 
   if (after && !before) {
@@ -725,13 +797,13 @@ function tick(state, next) {
     timer -= 1;
   }
 
-  const advanced = advanceEnemies({ ...next, timer });
+  const advanced = advanceEnemies({ ...withEcho, timer });
 
   return {
-    ...next,
+    ...withEcho,
     timer,
     enemies: advanced.enemies,
-    caught: advanced.caught || undefined
+    caught: echoResult.caught || advanced.caught || undefined
   };
 }
 
@@ -995,6 +1067,11 @@ export function beamPath(state) {
         break;
       }
 
+      if (echoAt(state, x, y)) {
+        cells.push({ x, y });
+        break;
+      }
+
       cells.push({ x, y });
 
       if (RECEIVER_COLORS[tile]) {
@@ -1178,6 +1255,10 @@ export function move(state, dx, dy) {
     return { ...state, caught: true };
   }
 
+  if (echoAt(state, targetX, targetY)) {
+    return { ...state, caught: true };
+  }
+
   const box = boxAt(state, targetX, targetY);
   let boxes = state.boxes;
   let enemies = state.enemies;
@@ -1191,6 +1272,7 @@ export function move(state, dx, dy) {
     if (
       blocked(state, beyondX, beyondY, doors, buttons) ||
       boxAt(state, beyondX, beyondY) ||
+      echoAt(state, beyondX, beyondY) ||
       beyondTile === "X" ||
       beyondTile === "~" ||
       beyondTile === "%"
@@ -1209,6 +1291,7 @@ export function move(state, dx, dy) {
         !pair ||
         blocked(state, pair.x, pair.y, doors, buttons) ||
         boxAt(state, pair.x, pair.y) ||
+        echoAt(state, pair.x, pair.y) ||
         (state.player.x === pair.x && state.player.y === pair.y)
       ) {
         return state;
@@ -1250,18 +1333,28 @@ export function move(state, dx, dy) {
         return { ...state, caught: true };
       }
 
+      if (echoAt(state, pair.x, pair.y)) {
+        return { ...state, caught: true };
+      }
+
       playerX = pair.x;
       playerY = pair.y;
     }
   }
 
-  const next = tick(state, {
-    ...state,
-    player: { x: playerX, y: playerY },
-    boxes,
-    enemies,
-    moves: state.moves + 1
-  });
+  const action =
+    dx > 0 ? "right" : dx < 0 ? "left" : dy > 0 ? "down" : "up";
+  const next = tick(
+    state,
+    {
+      ...state,
+      player: { x: playerX, y: playerY },
+      boxes,
+      enemies,
+      moves: state.moves + 1
+    },
+    action
+  );
 
   if (next.caught) {
     return next;
@@ -1372,6 +1465,9 @@ function stateKey(state) {
     .map(enemy => `${enemy.x},${enemy.y},${enemy.type},${enemy.dir}`)
     .sort()
     .join("|");
+  const echo = state.echo
+    ? `${state.echo.x},${state.echo.y},${state.echo.move || "-"}`
+    : "";
 
-  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}|${enemies}|${state.timer || 0}`;
+  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}|${enemies}|${echo}|${state.timer || 0}`;
 }

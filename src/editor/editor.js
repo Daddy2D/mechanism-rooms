@@ -67,7 +67,8 @@ const PALETTE = [
   { id: "bridge", char: "~", name: "Мост" },
   { id: "movingWall", char: "%", name: "Движущаяся стена" },
   { id: "guard", char: "G", name: "Страж" },
-  { id: "patrol", char: "A", name: "Патрульный" }
+  { id: "patrol", char: "A", name: "Патрульный" },
+  { id: "echo", char: "Q", name: "Эхо" }
 ];
 
 const canvas = document.getElementById("editorCanvas");
@@ -499,6 +500,7 @@ function paint(cell, char) {
   if (
     char === "P" ||
     char === "X" ||
+    char === "Q" ||
     (char >= "1" && char <= "6")
   ) {
     for (const row of next) {

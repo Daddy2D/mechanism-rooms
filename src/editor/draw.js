@@ -1,4 +1,5 @@
-import { ENEMY_CHARS, TILE } from "../core/room.js";
+import { ECHO, ENEMY_CHARS, TILE } from "../core/room.js";
+import { drawEcho } from "../core/echo-draw.js";
 import { drawEnemy } from "../core/enemy-draw.js";
 import { getTheme } from "../core/themes.js";
 
@@ -58,6 +59,8 @@ export function drawEditor(
 
       if (tile === "P") {
         drawPlayer(ctx, px, py, theme);
+      } else if (tile === ECHO) {
+        drawEcho(ctx, px, py, colors);
       } else if (tile === "B") {
         drawBox(ctx, px, py);
       } else if (tile === "b") {

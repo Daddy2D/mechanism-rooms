@@ -17,6 +17,8 @@ export const THEMES = {
     accent: "#ff6b00",
     player: "#ff6b00",
     playerDetail: "#fff8d7",
+    echo: "#3f7fd1",
+    echoDetail: "#eef5ff",
     decoration: "dots"
   },
   winter: {
@@ -31,6 +33,8 @@ export const THEMES = {
     accent: "#2f80b8",
     player: "#e86a33",
     playerDetail: "#ffffff",
+    echo: "#3f86c7",
+    echoDetail: "#f2fbff",
     decoration: "snow"
   },
   fortress: {
@@ -45,6 +49,8 @@ export const THEMES = {
     accent: "#b45309",
     player: "#c2410c",
     playerDetail: "#f7ecd8",
+    echo: "#5f8fa8",
+    echoDetail: "#eef9ff",
     decoration: "bricks"
   }
 };

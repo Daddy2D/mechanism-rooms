@@ -875,3 +875,110 @@ describe("враги", () => {
     expect(result.warnings.join(" ")).toContain("Страж видит игрока на старте");
   });
 });
+
+describe("эхо", () => {
+  it("разбирает эхо", () => {
+    const room = createRoom(["#######", "#P.Q.X#", "#######"]);
+
+    expect(room.echo).toEqual({ x: 3, y: 1, move: null });
+  });
+
+  it("эхо повторяет прошлый ход с задержкой", () => {
+    const room = createRoom([
+      "#########",
+      "#P......#",
+      "#..Q....#",
+      "#......X#",
+      "#########"
+    ]);
+    const first = movePlayer(room, "right");
+    const second = movePlayer(first, "right");
+
+    expect(first.echo).toEqual({ x: 3, y: 2, move: "right" });
+    expect(second.echo).toEqual({ x: 4, y: 2, move: "right" });
+  });
+
+  it("игрок не может шагнуть в эхо", () => {
+    const room = createRoom(["#######", "#PQ..X#", "#######"]);
+    const next = movePlayer(room, "right");
+
+    expect(next.caught).toBe(true);
+  });
+
+  it("эхо ловит игрока, если шагает в него", () => {
+    const room = createRoom([
+      "#######",
+      "#P...X#",
+      "#.Q...#",
+      "#######"
+    ]);
+    const withMove = {
+      ...room,
+      echo: { ...room.echo, move: "left" }
+    };
+    const next = movePlayer(withMove, "down");
+
+    expect(next.caught).toBe(true);
+  });
+
+  it("эхо держит кнопку", () => {
+    const room = createRoom([
+      "#########",
+      "#P.b...X#",
+      "#########"
+    ]);
+    const withEcho = {
+      ...room,
+      echo: { x: 3, y: 1, move: null }
+    };
+
+    expect(buttonState(withEcho).all).toBe(true);
+  });
+
+  it("эхо перекрывает лазер", () => {
+    const room = activeRoom([
+      "##########",
+      "#P.L.Q.RX#",
+      "##########"
+    ]);
+
+    expect(beamPath(room).receivers[0].powered).toBe(false);
+  });
+
+  it("сброс возвращает эхо на место", () => {
+    const room = createRoom([
+      "#########",
+      "#P......#",
+      "#..Q....#",
+      "#......X#",
+      "#########"
+    ]);
+    const moved = movePlayer(room, "right");
+    const reset = resetRoom(moved);
+
+    expect(reset.echo).toEqual({ x: 3, y: 2, move: null });
+  });
+
+  it("перебор находит решение с эхо", () => {
+    const result = solveRoom(
+      createRoom([
+        "#########",
+        "#P.....X#",
+        "#..Q....#",
+        "#.......#",
+        "#########"
+      ])
+    );
+
+    expect(result.solvable).toBe(true);
+  });
+
+  it("не разрешает туман с эхом", () => {
+    const result = validateRoomRows(
+      ["#######", "#P.Q.X#", "#######"],
+      { fog: true }
+    );
+
+    expect(result.errors.join(" ")).toContain("Туман и эхо");
+  });
+});

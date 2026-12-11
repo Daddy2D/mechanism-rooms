@@ -61,6 +61,29 @@ h1 {
   line-height: var(--leading-body);
 }
 
+.help {
+  max-width: 58ch;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  background: var(--surface-warm);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.help summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.help summary:hover {
+  text-decoration: underline;
+}
+
+.help .lead {
+  margin-top: var(--space-2);
+}
+
 .room-name {
   margin: var(--space-2) 0 0;
   color: var(--accent);

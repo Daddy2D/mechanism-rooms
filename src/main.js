@@ -13,6 +13,7 @@ import {
 import {
   completeCampaignRoom,
   completeChallengeRoom,
+  completeEchoRoom,
   completeGuardsRoom,
   completeWorkshopRoom,
   getRoom,
@@ -20,6 +21,7 @@ import {
 } from "./core/storage.js";
 import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { CHALLENGE_ROOMS } from "./data/challenges.js";
+import { ECHO_ROOMS } from "./data/echoes.js";
 import { GUARDS_ROOMS } from "./data/guards.js";
 import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import { drawRoom } from "./core/render.js";
@@ -52,6 +54,7 @@ let campaignIndex = null;
 let challengeIndex = null;
 let workshopIndex = null;
 let guardsIndex = null;
+let echoesIndex = null;
 let savedRoom;
 let recorded = false;
 let history = [];
@@ -117,6 +120,20 @@ if (params.has("campaign")) {
 
   source = "guards";
   savedRoom = GUARDS_ROOMS[guardsIndex];
+} else if (params.has("echoes")) {
+  echoesIndex = Number(params.get("echoes"));
+
+  if (
+    !Number.isInteger(echoesIndex) ||
+    echoesIndex < 0 ||
+    echoesIndex >= ECHO_ROOMS.length
+  ) {
+    window.location.replace("menu.html");
+    throw new Error("Комната эха недоступна.");
+  }
+
+  source = "echoes";
+  savedRoom = ECHO_ROOMS[echoesIndex];
 } else if (params.has("room")) {
   source = "custom";
   savedRoom = getRoom(params.get("room"));
@@ -168,7 +185,9 @@ if (savedRoom) {
           ? `Мастерская ${workshopIndex + 1}. `
           : source === "guards"
             ? `Стражи ${guardsIndex + 1}. `
-            : "";
+            : source === "echoes"
+              ? `Эхо ${echoesIndex + 1}. `
+              : "";
   roomName.textContent = `${prefix}${savedRoom.name}`;
   document.title = `${savedRoom.name} — Комнаты`;
 }
@@ -286,6 +305,9 @@ function render() {
       } else if (source === "guards") {
         completeGuardsRoom(guardsIndex, finalResult);
         recorded = true;
+      } else if (source === "echoes") {
+        completeEchoRoom(echoesIndex, finalResult);
+        recorded = true;
       }
     }
 
@@ -310,6 +332,12 @@ function render() {
     ) {
       nextLink.textContent = "Следующая комната";
       nextLink.href = `index.html?guards=${guardsIndex + 1}`;
+    } else if (
+      source === "echoes" &&
+      echoesIndex + 1 < ECHO_ROOMS.length
+    ) {
+      nextLink.textContent = "Следующая комната";
+      nextLink.href = `index.html?echoes=${echoesIndex + 1}`;
     } else if (customRoomId) {
       nextLink.textContent = "Вернуться в редактор";
       nextLink.href = editorReturnUrl;
@@ -336,10 +364,19 @@ function render() {
           : "E — повернуть лазер."
         : "E — включить лазер.";
     } else if (!hasDoor) {
-      status.textContent =
-        room.enemies.length > 0
-          ? "Дойди до финиша. Стражи ходят после тебя."
-          : "Дойди до финиша.";
+      const hints = [];
+
+      if (room.echo) {
+        hints.push("Эхо повторяет твой прошлый ход.");
+      }
+
+      if (room.enemies.length > 0) {
+        hints.push("Стражи ходят после тебя.");
+      }
+
+      status.textContent = hints.length
+        ? `Дойди до финиша. ${hints.join(" ")}`
+        : "Дойди до финиша.";
     } else {
       status.textContent = doorsOpen
         ? "Двери открыты. Иди к финишу."

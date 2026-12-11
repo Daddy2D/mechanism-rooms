@@ -17,6 +17,7 @@ import {
 import { computeVisibility } from "./visibility.js";
 import { getTheme } from "./themes.js";
 import { drawEnemy, drawGuardGaze } from "./enemy-draw.js";
+import { drawEcho } from "./echo-draw.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -178,6 +179,10 @@ export function drawRoom(ctx, state, time = 0) {
 
   for (const box of state.boxes) {
     drawBox(ctx, box.x * TILE, box.y * TILE);
+  }
+
+  if (state.echo) {
+    drawEcho(ctx, state.echo.x * TILE, state.echo.y * TILE, colors, now);
   }
 
   if (theme.decoration === "snow") {
