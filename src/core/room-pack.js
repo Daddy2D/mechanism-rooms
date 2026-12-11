@@ -4,7 +4,11 @@
 // Один JSON содержит несколько комнат. Формат:
 // { version: 1, type: "pack", name, rooms: [{ name, rows }] }.
 
-import { sanitizeEnemyDirs, validateRoomRows } from "./room.js";
+import {
+  normalizeTimerMoves,
+  sanitizeEnemyDirs,
+  validateRoomRows
+} from "./room.js";
 
 const MAX_NAME = 40;
 
@@ -20,6 +24,7 @@ function fogFields(room) {
     fogRadius: Number.isFinite(Number(room.fogRadius))
       ? Math.min(10, Math.max(2, Math.trunc(Number(room.fogRadius))))
       : 5,
+    timerMoves: normalizeTimerMoves(room.timerMoves),
     musicSeed: Number.isFinite(Number(room.musicSeed))
       ? Math.min(9999, Math.max(1, Math.trunc(Number(room.musicSeed))))
       : 1,

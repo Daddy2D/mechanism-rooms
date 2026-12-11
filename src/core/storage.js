@@ -4,7 +4,11 @@
 // Комнаты лежат в localStorage. Формат записи:
 // { version: 1, id, name, rows, updatedAt }.
 
-import { sanitizeEnemyDirs, validateRoomRows } from "./room.js";
+import {
+  normalizeTimerMoves,
+  sanitizeEnemyDirs,
+  validateRoomRows
+} from "./room.js";
 import { mergeResult } from "./scoring.js";
 
 const STORAGE_KEY = "mechanismRooms.rooms.v1";
@@ -96,6 +100,7 @@ export function sanitizeRoomRecord(raw) {
     theme,
     rows,
     enemyDirs: sanitizeEnemyDirs(rows, raw.enemyDirs),
+    timerMoves: normalizeTimerMoves(raw.timerMoves),
     fog: Boolean(raw.fog),
     fogRadius: Number.isFinite(Number(raw.fogRadius))
       ? Math.min(10, Math.max(2, Math.trunc(Number(raw.fogRadius))))

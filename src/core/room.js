@@ -6,6 +6,21 @@
 
 export const TILE = 56;
 export const TIMER_MOVES = 6;
+export const MIN_TIMER_MOVES = 1;
+export const MAX_TIMER_MOVES = 20;
+
+export function normalizeTimerMoves(value) {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return TIMER_MOVES;
+  }
+
+  return Math.min(
+    MAX_TIMER_MOVES,
+    Math.max(MIN_TIMER_MOVES, Math.trunc(number))
+  );
+}
 export const ROOM_CHARS = new Set([
   "#", ".", "P", "B", "b", "D", "d", "e", "f", "t", "X",
   "L", "J", "K", "M", "N", "R", "S", "T",
@@ -293,6 +308,7 @@ export function createRoom(rows, options = {}) {
     fog: Boolean(options.fog),
     fogRadius,
     theme: options.theme || "classic",
+    timerMoves: normalizeTimerMoves(options.timerMoves),
     timer: 0,
     moves: 0,
     solved: false
@@ -305,7 +321,8 @@ export function resetRoom(state) {
     fog: state.fog,
     fogRadius: state.fogRadius,
     theme: state.theme,
-    enemyDirs: state.enemyDirs
+    enemyDirs: state.enemyDirs,
+    timerMoves: state.timerMoves
   });
 }
 
@@ -703,7 +720,7 @@ function tick(state, next) {
   let timer = state.timer || 0;
 
   if (after && !before) {
-    timer = TIMER_MOVES;
+    timer = normalizeTimerMoves(state.timerMoves);
   } else if (timer > 0) {
     timer -= 1;
   }

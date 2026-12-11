@@ -605,6 +605,30 @@ describe("комната", () => {
     expect(doorOpenMap(after).t).toBe(false);
   });
 
+  it("таймерная дверь слушается настройки комнаты", () => {
+    const room = createRoom(
+      [
+        "##########",
+        "#P.b.t..X#",
+        "#........#",
+        "##########"
+      ],
+      { timerMoves: 2 }
+    );
+    const onButton = walk(room, ["right", "right"]);
+    const one = movePlayer(onButton, "down");
+    const two = movePlayer(one, "right");
+
+    expect(onButton.timerMoves).toBe(2);
+    expect(onButton.timer).toBe(2);
+    expect(doorOpenMap(onButton).t).toBe(true);
+    expect(one.timer).toBe(1);
+    expect(doorOpenMap(one).t).toBe(true);
+    expect(two.timer).toBe(0);
+    expect(doorOpenMap(two).t).toBe(false);
+    expect(resetRoom(onButton).timerMoves).toBe(2);
+  });
+
   it("цветная кнопка открывает дверь своего цвета", () => {
     const room = createRoom([
       "#########",

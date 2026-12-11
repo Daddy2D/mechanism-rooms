@@ -119,6 +119,20 @@ describe("хранилище комнат", () => {
     expect(getRoom(saved.id).enemyDirs).toEqual({ "3,1": "left" });
   });
 
+  it("сохраняет число ходов таймера", () => {
+    useStorage();
+
+    const saved = saveRoom({
+      name: "Таймер",
+      rows: ["########", "#P.b.tX#", "########"],
+      timerMoves: 3
+    });
+
+    expect(saved).not.toBeNull();
+    expect(saved.timerMoves).toBe(3);
+    expect(getRoom(saved.id).timerMoves).toBe(3);
+  });
+
   it("не сохраняет комнату с ошибкой", () => {
     useStorage();
 

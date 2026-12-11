@@ -3,8 +3,10 @@ import {
   TILE,
   MAX_ROOM_SIZE,
   MIN_ROOM_SIZE,
+  TIMER_MOVES,
   createEmptyRoom,
   createRoom,
+  normalizeTimerMoves,
   resizeRoomRows,
   sanitizeEnemyDirs,
   solveRoom,
@@ -78,6 +80,7 @@ const heightInput = document.getElementById("roomHeight");
 const resizeBtn = document.getElementById("resizeBtn");
 const fogInput = document.getElementById("fogEnabled");
 const fogRadiusInput = document.getElementById("fogRadius");
+const timerMovesInput = document.getElementById("timerMoves");
 const musicSeedInput = document.getElementById("musicSeed");
 const musicMoodInput = document.getElementById("musicMood");
 const themeSelect = document.getElementById("roomTheme");
@@ -100,6 +103,7 @@ let selectedTile = ".";
 let enemyDirs = {};
 let fogEnabled = false;
 let fogRadius = 5;
+let timerMoves = TIMER_MOVES;
 let musicSeed = 1;
 let musicMood = "calm";
 let roomTheme = "classic";
@@ -192,6 +196,7 @@ function persistDraft() {
         pack: roomPack,
         fog: fogEnabled,
         fogRadius,
+        timerMoves,
         musicSeed,
         musicMood,
         theme: roomTheme,
@@ -257,6 +262,7 @@ function applyDraft(data) {
   roomPack = typeof data.pack === "string" ? data.pack.slice(0, 40) : "";
   fogEnabled = Boolean(data.fog);
   fogRadius = clampFogRadius(data.fogRadius, 5);
+  timerMoves = normalizeTimerMoves(data.timerMoves);
   musicSeed = Number.isFinite(Number(data.musicSeed))
     ? Math.min(9999, Math.max(1, Math.trunc(Number(data.musicSeed))))
     : 1;
@@ -278,6 +284,7 @@ function applyDraft(data) {
   syncMusicInputs();
   syncThemeInput();
   syncDirectionInput();
+  syncTimerInputs();
   draw();
 }
 
@@ -315,6 +322,16 @@ function readFogInputs() {
   fogEnabled = fogInput.checked;
   fogRadius = clampFogRadius(fogRadiusInput.value, fogRadius);
   return { fog: fogEnabled, fogRadius };
+}
+
+function syncTimerInputs() {
+  timerMovesInput.value = timerMoves;
+}
+
+function readTimerInputs() {
+  timerMoves = normalizeTimerMoves(timerMovesInput.value);
+  timerMovesInput.value = timerMoves;
+  return timerMoves;
 }
 
 function syncPackInput() {
@@ -599,6 +616,7 @@ function save() {
     rows,
     theme: readThemeInput(),
     enemyDirs: sanitizeEnemyDirs(rows, enemyDirs),
+    timerMoves: readTimerInputs(),
     ...readFogInputs(),
     ...readMusicInputs()
   });
@@ -610,9 +628,11 @@ function save() {
 
   roomId = saved.id;
   enemyDirs = saved.enemyDirs;
+  timerMoves = saved.timerMoves;
   nameInput.value = saved.name;
   setDirty(false);
   refreshRooms(roomId);
+  syncTimerInputs();
   showToast(
     check.warnings.length > 0
       ? `Сохранено с замечанием: ${check.warnings[0]}`
@@ -631,7 +651,8 @@ function resetEditor(
   pack = "",
   seed = 1,
   mood = "calm",
-  theme = "classic"
+  theme = "classic",
+  timer = TIMER_MOVES
 ) {
   rows = createEmptyRoom(width, height);
   roomId = null;
@@ -639,6 +660,7 @@ function resetEditor(
   selectedDirection = "right";
   fogEnabled = Boolean(fog);
   fogRadius = clampFogRadius(radius, 5);
+  timerMoves = normalizeTimerMoves(timer);
   roomPack = typeof pack === "string" ? pack.slice(0, 40) : "";
   musicSeed = Number.isFinite(Number(seed))
     ? Math.min(9999, Math.max(1, Math.trunc(Number(seed))))
@@ -660,6 +682,7 @@ function resetEditor(
   syncMusicInputs();
   syncThemeInput();
   syncDirectionInput();
+  syncTimerInputs();
   draw();
 }
 
@@ -673,6 +696,7 @@ function newRoom() {
   const pack = readPackInput();
   const music = readMusicInputs();
   const theme = readThemeInput();
+  const timer = readTimerInputs();
 
   resetEditor(
     width,
@@ -682,7 +706,8 @@ function newRoom() {
     pack,
     music.musicSeed,
     music.musicMood,
-    theme
+    theme,
+    timer
   );
 }
 
@@ -720,6 +745,7 @@ function loadSelected() {
   selectedDirection = Object.values(enemyDirs)[0] || "right";
   fogEnabled = Boolean(room.fog);
   fogRadius = clampFogRadius(room.fogRadius, 5);
+  timerMoves = normalizeTimerMoves(room.timerMoves);
   undoStack = [];
   redoStack = [];
   setDirty(false);
@@ -729,6 +755,7 @@ function loadSelected() {
   syncMusicInputs();
   syncThemeInput();
   syncDirectionInput();
+  syncTimerInputs();
   draw();
 }
 
@@ -743,6 +770,7 @@ function removeSelected() {
   const pack = readPackInput();
   const music = readMusicInputs();
   const theme = readThemeInput();
+  const timer = readTimerInputs();
 
   deleteRoom(roomId);
   resetEditor(
@@ -753,7 +781,8 @@ function removeSelected() {
     pack,
     music.musicSeed,
     music.musicMood,
-    theme
+    theme,
+    timer
   );
   showToast("Комната удалена.", "success");
 }
@@ -788,6 +817,7 @@ function exportRoom() {
     rows,
     theme: readThemeInput(),
     enemyDirs: sanitizeEnemyDirs(rows, enemyDirs),
+    timerMoves: readTimerInputs(),
     ...readFogInputs(),
     ...readMusicInputs(),
     updatedAt: Date.now()
@@ -876,6 +906,7 @@ function importRoom(file) {
       selectedDirection = Object.values(enemyDirs)[0] || "right";
       fogEnabled = Boolean(data.fog);
       fogRadius = clampFogRadius(data.fogRadius, 5);
+      timerMoves = normalizeTimerMoves(data.timerMoves);
       nameInput.value =
         typeof data.name === "string" && data.name.trim()
           ? data.name.trim()
@@ -890,6 +921,7 @@ function importRoom(file) {
       syncMusicInputs();
       syncThemeInput();
       syncDirectionInput();
+      syncTimerInputs();
       draw();
       showToast("Комната загружена. Не забудь сохранить.", "success");
     } catch (error) {
@@ -1024,6 +1056,11 @@ fogRadiusInput.addEventListener("change", () => {
   setDirty(true);
   draw();
 });
+timerMovesInput.addEventListener("change", () => {
+  readTimerInputs();
+  syncTimerInputs();
+  setDirty(true);
+});
 savedSelect.addEventListener("change", loadSelected);
 colorSelect.addEventListener("change", () => {
   selectedColor = colorSelect.value;
@@ -1119,6 +1156,7 @@ syncPackInput();
 syncMusicInputs();
 syncThemeInput();
 syncDirectionInput();
+syncTimerInputs();
 draw();
 
 const requestedRoom = params.get("room");

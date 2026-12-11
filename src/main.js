@@ -154,7 +154,8 @@ let room = createRoom(initialRows, {
   fog: Boolean(savedRoom && savedRoom.fog),
   fogRadius: savedRoom ? savedRoom.fogRadius : 5,
   theme: (savedRoom && savedRoom.theme) || defaultTheme,
-  enemyDirs: savedRoom && savedRoom.enemyDirs
+  enemyDirs: savedRoom && savedRoom.enemyDirs,
+  timerMoves: savedRoom && savedRoom.timerMoves
 });
 
 if (savedRoom) {
