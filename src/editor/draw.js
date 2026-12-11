@@ -1,6 +1,7 @@
-import { ECHO, ENEMY_CHARS, TILE } from "../core/room.js";
+import { ECHO, ENEMY_CHARS, ROBOT, TILE } from "../core/room.js";
 import { drawEcho } from "../core/echo-draw.js";
 import { drawEnemy } from "../core/enemy-draw.js";
+import { drawRobot } from "../core/robot-draw.js";
 import { getTheme } from "../core/themes.js";
 
 let baseColors = null;
@@ -63,6 +64,8 @@ export function drawEditor(
         drawEcho(ctx, px, py, colors);
       } else if (tile === "B") {
         drawBox(ctx, px, py);
+      } else if (tile === ROBOT) {
+        drawRobot(ctx, px, py, colors);
       } else if (tile === "b") {
         drawButton(ctx, px, py);
       } else if (tile === "u" || tile === "v" || tile === "w") {

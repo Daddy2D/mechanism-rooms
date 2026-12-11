@@ -985,3 +985,175 @@ describe("эхо", () => {
     expect(result.errors.join(" ")).toContain("Туман и эхо");
   });
 });
+
+describe("робот", () => {
+  it("разбирает робота", () => {
+    const room = createRoom(["#######", "#P.C.X#", "#######"]);
+
+    expect(room.robots).toEqual([{ x: 3, y: 1 }]);
+  });
+
+  it("робот держит кнопку", () => {
+    const room = createRoom(["#########", "#P.b...X#", "#########"]);
+    const withRobot = {
+      ...room,
+      robots: [{ x: 3, y: 1 }]
+    };
+
+    expect(buttonState(withRobot).all).toBe(true);
+  });
+
+  it("робот перекрывает лазер", () => {
+    const room = activeRoom([
+      "##########",
+      "#P.L.C.RX#",
+      "##########"
+    ]);
+
+    expect(beamPath(room).receivers[0].powered).toBe(false);
+  });
+
+  it("игрок толкает робота", () => {
+    const room = createRoom(["#######", "#PC..X#", "#######"]);
+    const next = movePlayer(room, "right");
+
+    expect(next.player).toEqual({ x: 2, y: 1 });
+    expect(next.robots).toEqual([{ x: 3, y: 1 }]);
+  });
+
+  it("робот толкает ящик", () => {
+    const room = createRoom(["########", "#PCB..X#", "########"]);
+    const next = movePlayer(room, "right");
+
+    expect(next.player).toEqual({ x: 2, y: 1 });
+    expect(next.robots).toEqual([{ x: 3, y: 1 }]);
+    expect(next.boxes).toEqual([{ x: 4, y: 1 }]);
+  });
+
+  it("робот не толкается в стену", () => {
+    const room = createRoom(["########", "#PCB#.X#", "########"]);
+    const next = movePlayer(room, "right");
+
+    expect(next).toBe(room);
+  });
+
+  it("робот не толкается на финиш", () => {
+    const room = createRoom(["#######", "#PCX..#", "#######"]);
+    const next = movePlayer(room, "right");
+
+    expect(next).toBe(room);
+  });
+
+  it("сброс возвращает робота", () => {
+    const room = createRoom(["#######", "#PC..X#", "#######"]);
+    const moved = movePlayer(room, "right");
+    const reset = resetRoom(moved);
+
+    expect(reset.robots).toEqual([{ x: 2, y: 1 }]);
+  });
+
+  it("перебор находит решение с роботом", () => {
+    const result = solveRoom(
+      createRoom([
+        "#########",
+        "#P......#",
+        "#..C....#",
+        "#......X#",
+        "#########"
+      ])
+    );
+
+    expect(result.solvable).toBe(true);
+  });
+});
+
+describe("охотник", () => {
+  it("разбирает охотника", () => {
+    const room = createRoom(["#######", "#P.H.X#", "#######"]);
+
+    expect(room.enemies[0]).toMatchObject({
+      x: 3,
+      y: 1,
+      type: "hunter"
+    });
+  });
+
+  it("охотник идёт к игроку в радиусе", () => {
+    const room = createRoom([
+      "#########",
+      "#P...H.X#",
+      "#########"
+    ]);
+    const next = movePlayer(room, "right");
+
+    expect(next.caught).toBeUndefined();
+    expect(next.enemies[0].x).toBe(4);
+  });
+
+  it("охотник не проходит через стену", () => {
+    const room = createRoom([
+      "##########",
+      "#P..#H..X#",
+      "##########"
+    ]);
+    const next = movePlayer(room, "right");
+
+    expect(next.enemies[0].x).toBe(5);
+  });
+
+  it("охотник ловит игрока", () => {
+    const room = createRoom([
+      "#######",
+      "#P...X#",
+      "#.H...#",
+      "#######"
+    ]);
+    const next = movePlayer(room, "down");
+
+    expect(next.caught).toBe(true);
+    expect(next.caughtBy).toBe("enemy");
+  });
+
+  it("лазер уничтожает охотника", () => {
+    const room = activeRoom([
+      "#########",
+      "#P.L.H.X#",
+      "#########"
+    ]);
+    const next = movePlayer(room, "right");
+
+    expect(next.enemies).toEqual([]);
+  });
+
+  it("охотник не идёт к игроку издалека", () => {
+    const room = createRoom([
+      "############",
+      "#P......H..#",
+      "#..........#",
+      "#..........#",
+      "#..........#",
+      "#.........X#",
+      "############"
+    ]);
+    const next = movePlayer(room, "down");
+
+    expect(next.enemies[0].x).toBe(8);
+  });
+
+  it("перебор находит решение с охотником за стеной", () => {
+    const result = solveRoom(
+      createRoom([
+        "############",
+        "#P.........#",
+        "#..######..#",
+        "#..#H...#..#",
+        "#..######..#",
+        "#..........#",
+        "#.........X#",
+        "############"
+      ])
+    );
+
+    expect(result.solvable).toBe(true);
+  });
+});

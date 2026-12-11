@@ -25,10 +25,11 @@ export const ROOM_CHARS = new Set([
   "#", ".", "P", "B", "b", "D", "d", "e", "f", "t", "X",
   "L", "J", "K", "M", "N", "R", "S", "T",
   "1", "2", "3", "4", "5", "6", "~", "%", "*", "r", "o", "g",
-  "u", "v", "w", "G", "A", "Q"
+  "u", "v", "w", "G", "A", "Q", "C", "H"
 ]);
 
 export const ECHO = "Q";
+export const ROBOT = "C";
 
 export const TELEPORT_CHARS = new Set(["1", "2", "3", "4", "5", "6"]);
 
@@ -93,8 +94,11 @@ export const DOOR_COLORS = {
 // A — патрульный: ходит по прямой и разворачивается.
 export const ENEMY_CHARS = {
   G: "guard",
-  A: "patrol"
+  A: "patrol",
+  H: "hunter"
 };
+
+export const HUNTER_RADIUS = 6;
 
 export const ENEMY_DIRECTIONS = {
   right: [1, 0],
@@ -137,7 +141,7 @@ export function guardGazeCells(state, enemy) {
   let y = enemy.y + dy;
 
   while (x >= 0 && y >= 0 && x < state.width && y < state.height) {
-    if (blocked(state, x, y) || boxAt(state, x, y)) {
+    if (blocked(state, x, y) || boxAt(state, x, y) || robotAt(state, x, y)) {
       break;
     }
 
@@ -180,6 +184,7 @@ export function parseRoomRows(rows, options = {}) {
   let echo = null;
   const teleportCounts = {};
   const boxes = [];
+  const robots = [];
   const mirrors = [];
   const lasers = [];
   const enemies = [];
@@ -221,14 +226,24 @@ export function parseRoomRows(rows, options = {}) {
         continue;
       }
 
+      if (char === ROBOT) {
+        robots.push({ x, y });
+        line.push(".");
+        continue;
+      }
+
       if (ENEMY_CHARS[char]) {
+        const type = ENEMY_CHARS[char];
         enemies.push({
           x,
           y,
-          type: ENEMY_CHARS[char],
-          dir: normalizeEnemyDir(
-            options.enemyDirs && options.enemyDirs[`${x},${y}`]
-          )
+          type,
+          dir:
+            type === "hunter"
+              ? null
+              : normalizeEnemyDir(
+                  options.enemyDirs && options.enemyDirs[`${x},${y}`]
+                )
         });
         line.push(".");
         continue;
@@ -302,6 +317,7 @@ export function parseRoomRows(rows, options = {}) {
     height: rows.length,
     player,
     boxes,
+    robots,
     mirrors,
     lasers,
     enemies,
@@ -323,6 +339,7 @@ export function createRoom(rows, options = {}) {
     height: parsed.height,
     player: { ...parsed.player },
     boxes: parsed.boxes.map(box => ({ ...box })),
+    robots: parsed.robots.map(robot => ({ ...robot })),
     mirrors: parsed.mirrors.map(mirror => ({ ...mirror })),
     lasers: parsed.lasers.map(laser => ({ ...laser, dir: [...laser.dir] })),
     enemies: parsed.enemies.map(enemy => ({ ...enemy })),
@@ -356,6 +373,10 @@ export function serializeRoom(state) {
 
   for (const box of state.boxes) {
     rows[box.y][box.x] = "B";
+  }
+
+  for (const robot of state.robots) {
+    rows[robot.y][robot.x] = ROBOT;
   }
 
   for (const mirror of state.mirrors) {
@@ -693,6 +714,10 @@ export function boxAt(state, x, y) {
   return state.boxes.find(box => box.x === x && box.y === y) || null;
 }
 
+export function robotAt(state, x, y) {
+  return state.robots.find(robot => robot.x === x && robot.y === y) || null;
+}
+
 export function echoAt(state, x, y) {
   return state.echo && state.echo.x === x && state.echo.y === y
     ? state.echo
@@ -714,6 +739,7 @@ export function buttonState(state) {
       if (
         (state.player.x === x && state.player.y === y) ||
         boxAt(state, x, y) ||
+        robotAt(state, x, y) ||
         echoAt(state, x, y)
       ) {
         pressed += 1;
@@ -743,6 +769,7 @@ export function coloredButtonState(state, color) {
       if (
         (state.player.x === x && state.player.y === y) ||
         boxAt(state, x, y) ||
+        robotAt(state, x, y) ||
         echoAt(state, x, y)
       ) {
         pressed += 1;
@@ -772,7 +799,7 @@ function advanceEcho(state, next, action = null) {
     const targetX = x + dx;
     const targetY = y + dy;
 
-    if (!blocked(next, targetX, targetY) && !boxAt(next, targetX, targetY)) {
+    if (!blocked(next, targetX, targetY) && !boxAt(next, targetX, targetY) && !robotAt(next, targetX, targetY)) {
       x = targetX;
       y = targetY;
     }
@@ -1077,6 +1104,11 @@ export function beamPath(state) {
         break;
       }
 
+      if (robotAt(state, x, y)) {
+        cells.push({ x, y });
+        break;
+      }
+
       cells.push({ x, y });
 
       if (RECEIVER_COLORS[tile]) {
@@ -1161,6 +1193,64 @@ const CLOCKWISE_DIRECTION = {
   up: "right"
 };
 
+function hunterStep(state, hunter, enemies) {
+  const queue = [{ x: hunter.x, y: hunter.y, first: null, dist: 0 }];
+  const seen = new Set([`${hunter.x},${hunter.y}`]);
+  let head = 0;
+
+  while (head < queue.length) {
+    const cell = queue[head];
+    head += 1;
+
+    if (cell.dist >= HUNTER_RADIUS) {
+      continue;
+    }
+
+    for (const [dx, dy] of Object.values(ENEMY_DIRECTIONS)) {
+      const x = cell.x + dx;
+      const y = cell.y + dy;
+
+      if (x === state.player.x && y === state.player.y) {
+        return cell.first || [dx, dy];
+      }
+
+      if (x < 0 || y < 0 || x >= state.width || y >= state.height) {
+        continue;
+      }
+
+      if (
+        blocked(state, x, y) ||
+        boxAt(state, x, y) ||
+        robotAt(state, x, y) ||
+        enemies.some(
+          other =>
+            other !== hunter &&
+            other.x === x &&
+            other.y === y
+        )
+      ) {
+        continue;
+      }
+
+      const key = `${x},${y}`;
+
+      if (seen.has(key)) {
+        continue;
+      }
+
+      seen.add(key);
+      queue.push({
+        x,
+        y,
+        first: cell.first || [dx, dy],
+        dist: cell.dist + 1
+      });
+    }
+  }
+
+  return null;
+}
+
 function advanceEnemies(state) {
   let enemies = state.enemies.map(enemy => ({ ...enemy }));
 
@@ -1179,7 +1269,7 @@ function advanceEnemies(state) {
         otherIndex !== index && other.x === x && other.y === y
     );
 
-    if (occupied || blocked(state, x, y) || boxAt(state, x, y)) {
+    if (occupied || blocked(state, x, y) || boxAt(state, x, y) || robotAt(state, x, y)) {
       enemies[index] = { ...enemy, dir: OPPOSITE_DIRECTION[enemy.dir] };
     } else {
       enemies[index] = { ...enemy, x, y };
@@ -1191,6 +1281,33 @@ function advanceEnemies(state) {
       ? { ...enemy, dir: CLOCKWISE_DIRECTION[enemy.dir] }
       : enemy
   );
+
+  for (let index = 0; index < enemies.length; index++) {
+    if (enemies[index].type !== "hunter") {
+      continue;
+    }
+
+    const step = hunterStep(state, enemies[index], enemies);
+
+    if (!step) {
+      continue;
+    }
+
+    const [dx, dy] = step;
+    const x = enemies[index].x + dx;
+    const y = enemies[index].y + dy;
+
+    if (
+      enemies.some(
+        (other, otherIndex) =>
+          otherIndex !== index && other.x === x && other.y === y
+      )
+    ) {
+      continue;
+    }
+
+    enemies[index] = { ...enemies[index], x, y };
+  }
 
   const beam = beamPath({ ...state, enemies });
   const beamCells = new Set(beam.path.map(cell => `${cell.x},${cell.y}`));
@@ -1249,6 +1366,8 @@ export function move(state, dx, dy) {
 
   const targetX = state.player.x + dx;
   const targetY = state.player.y + dy;
+  const action =
+    dx > 0 ? "right" : dx < 0 ? "left" : dy > 0 ? "down" : "up";
   const doors = doorOpenMap(state);
   const buttons = buttonState(state);
 
@@ -1264,10 +1383,84 @@ export function move(state, dx, dy) {
     return { ...state, caught: true, caughtBy: "echo" };
   }
 
+  const robot = robotAt(state, targetX, targetY);
   const box = boxAt(state, targetX, targetY);
   let boxes = state.boxes;
   let enemies = state.enemies;
   let playerTeleported = false;
+
+  if (robot) {
+    const beyondX = targetX + dx;
+    const beyondY = targetY + dy;
+    const beyondTile = tileAt(state, beyondX, beyondY);
+    const beyondBox = boxAt(state, beyondX, beyondY);
+
+    if (beyondTile === "X") {
+      return state;
+    }
+
+    if (beyondBox) {
+      const boxBeyondX = beyondX + dx;
+      const boxBeyondY = beyondY + dy;
+      const boxBeyondTile = tileAt(state, boxBeyondX, boxBeyondY);
+
+      if (
+        blocked(state, boxBeyondX, boxBeyondY, doors, buttons) ||
+        boxAt(state, boxBeyondX, boxBeyondY) ||
+        robotAt(state, boxBeyondX, boxBeyondY) ||
+        echoAt(state, boxBeyondX, boxBeyondY) ||
+        boxBeyondTile === "X" ||
+        boxBeyondTile === "~" ||
+        boxBeyondTile === "%" ||
+        TELEPORT_CHARS.has(boxBeyondTile)
+      ) {
+        return state;
+      }
+
+      boxes = state.boxes.map(item =>
+        item === beyondBox ? { x: boxBeyondX, y: boxBeyondY } : item
+      );
+      enemies = enemies.filter(
+        enemy => !(enemy.x === boxBeyondX && enemy.y === boxBeyondY)
+      );
+    } else if (
+      blocked(state, beyondX, beyondY, doors, buttons) ||
+      boxAt(state, beyondX, beyondY) ||
+      robotAt(state, beyondX, beyondY) ||
+      echoAt(state, beyondX, beyondY)
+    ) {
+      return state;
+    }
+
+    const robots = state.robots.map(item =>
+      item === robot ? { x: beyondX, y: beyondY } : item
+    );
+    enemies = enemies.filter(
+      enemy => !(enemy.x === beyondX && enemy.y === beyondY)
+    );
+
+    const next = tick(
+      state,
+      {
+        ...state,
+        player: { x: targetX, y: targetY },
+        boxes,
+        robots,
+        enemies,
+        moves: state.moves + 1
+      },
+      action
+    );
+
+    if (next.caught) {
+      return next;
+    }
+
+    next.solved =
+      next.player.x === next.exit.x && next.player.y === next.exit.y;
+
+    return next;
+  }
 
   if (box) {
     const beyondX = targetX + dx;
@@ -1277,6 +1470,7 @@ export function move(state, dx, dy) {
     if (
       blocked(state, beyondX, beyondY, doors, buttons) ||
       boxAt(state, beyondX, beyondY) ||
+      robotAt(state, beyondX, beyondY) ||
       echoAt(state, beyondX, beyondY) ||
       beyondTile === "X" ||
       beyondTile === "~" ||
@@ -1296,6 +1490,7 @@ export function move(state, dx, dy) {
         !pair ||
         blocked(state, pair.x, pair.y, doors, buttons) ||
         boxAt(state, pair.x, pair.y) ||
+        robotAt(state, pair.x, pair.y) ||
         echoAt(state, pair.x, pair.y) ||
         (state.player.x === pair.x && state.player.y === pair.y)
       ) {
@@ -1334,6 +1529,10 @@ export function move(state, dx, dy) {
         return state;
       }
 
+      if (robotAt(state, pair.x, pair.y)) {
+        return state;
+      }
+
       if (enemyAt({ ...state, enemies }, pair.x, pair.y)) {
         return { ...state, caught: true, caughtBy: "enemy" };
       }
@@ -1347,8 +1546,6 @@ export function move(state, dx, dy) {
     }
   }
 
-  const action =
-    dx > 0 ? "right" : dx < 0 ? "left" : dy > 0 ? "down" : "up";
   const next = tick(
     state,
     {
@@ -1455,6 +1652,10 @@ function stateKey(state) {
     .map(box => `${box.x},${box.y}`)
     .sort()
     .join("|");
+  const robots = state.robots
+    .map(robot => `${robot.x},${robot.y}`)
+    .sort()
+    .join("|");
   const mirrors = state.mirrors
     .map(mirror => `${mirror.x},${mirror.y}${mirror.orientation}`)
     .sort()
@@ -1474,5 +1675,5 @@ function stateKey(state) {
     ? `${state.echo.x},${state.echo.y},${state.echo.move || "-"}`
     : "";
 
-  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}|${enemies}|${echo}|${state.timer || 0}`;
+  return `${state.player.x},${state.player.y}|${boxes}|${robots}|${mirrors}|${lasers}|${enemies}|${echo}|${state.timer || 0}`;
 }

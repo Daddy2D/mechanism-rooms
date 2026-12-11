@@ -18,6 +18,7 @@ const CHALLENGE_KEY = "mechanismRooms.challenges.v1";
 const WORKSHOP_KEY = "mechanismRooms.workshop.v1";
 const GUARDS_KEY = "mechanismRooms.guards.v1";
 const ECHOES_KEY = "mechanismRooms.echoes.v1";
+const HUNTS_KEY = "mechanismRooms.hunts.v1";
 const MAX_NAME = 40;
 
 function readAll() {
@@ -270,4 +271,16 @@ export function completeEchoRoom(index, result = null) {
 
 export function resetEchoesProgress() {
   return removeProgress(ECHOES_KEY);
+}
+
+export function getHuntsProgress() {
+  return readProgress(HUNTS_KEY);
+}
+
+export function completeHuntRoom(index, result = null) {
+  return addCompleted(HUNTS_KEY, index, result);
+}
+
+export function resetHuntsProgress() {
+  return removeProgress(HUNTS_KEY);
 }

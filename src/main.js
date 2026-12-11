@@ -15,6 +15,7 @@ import {
   completeChallengeRoom,
   completeEchoRoom,
   completeGuardsRoom,
+  completeHuntRoom,
   completeWorkshopRoom,
   getRoom,
   isCampaignRoomUnlocked
@@ -23,6 +24,7 @@ import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { CHALLENGE_ROOMS } from "./data/challenges.js";
 import { ECHO_ROOMS } from "./data/echoes.js";
 import { GUARDS_ROOMS } from "./data/guards.js";
+import { HUNT_ROOMS } from "./data/hunts.js";
 import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import { drawRoom } from "./core/render.js";
 import { formatTime, starsFor } from "./core/scoring.js";
@@ -55,6 +57,7 @@ let challengeIndex = null;
 let workshopIndex = null;
 let guardsIndex = null;
 let echoesIndex = null;
+let huntsIndex = null;
 let savedRoom;
 let recorded = false;
 let history = [];
@@ -134,6 +137,20 @@ if (params.has("campaign")) {
 
   source = "echoes";
   savedRoom = ECHO_ROOMS[echoesIndex];
+} else if (params.has("hunts")) {
+  huntsIndex = Number(params.get("hunts"));
+
+  if (
+    !Number.isInteger(huntsIndex) ||
+    huntsIndex < 0 ||
+    huntsIndex >= HUNT_ROOMS.length
+  ) {
+    window.location.replace("menu.html");
+    throw new Error("Комната охоты недоступна.");
+  }
+
+  source = "hunts";
+  savedRoom = HUNT_ROOMS[huntsIndex];
 } else if (params.has("room")) {
   source = "custom";
   savedRoom = getRoom(params.get("room"));
@@ -187,7 +204,9 @@ if (savedRoom) {
             ? `Стражи ${guardsIndex + 1}. `
             : source === "echoes"
               ? `Эхо ${echoesIndex + 1}. `
-              : "";
+              : source === "hunts"
+                ? `Охота ${huntsIndex + 1}. `
+                : "";
   roomName.textContent = `${prefix}${savedRoom.name}`;
   document.title = `${savedRoom.name} — Комнаты`;
 }
@@ -308,6 +327,9 @@ function render() {
       } else if (source === "echoes") {
         completeEchoRoom(echoesIndex, finalResult);
         recorded = true;
+      } else if (source === "hunts") {
+        completeHuntRoom(huntsIndex, finalResult);
+        recorded = true;
       }
     }
 
@@ -338,6 +360,12 @@ function render() {
     ) {
       nextLink.textContent = "Следующая комната";
       nextLink.href = `index.html?echoes=${echoesIndex + 1}`;
+    } else if (
+      source === "hunts" &&
+      huntsIndex + 1 < HUNT_ROOMS.length
+    ) {
+      nextLink.textContent = "Следующая комната";
+      nextLink.href = `index.html?hunts=${huntsIndex + 1}`;
     } else if (customRoomId) {
       nextLink.textContent = "Вернуться в редактор";
       nextLink.href = editorReturnUrl;
@@ -352,6 +380,10 @@ function render() {
     const laser = adjacentLaser(room);
     const hasDoor = room.base.some(row => /[Ddeft]/.test(row));
     const doorsOpen = hasDoor && allDoorsOpen(room);
+    const hasHunter = room.enemies.some(enemy => enemy.type === "hunter");
+    const hasOtherEnemies = room.enemies.some(
+      enemy => enemy.type !== "hunter"
+    );
 
     if (mirror) {
       status.textContent = doorsOpen
@@ -370,17 +402,27 @@ function render() {
         hints.push("Эхо повторяет твой прошлый ход.");
       }
 
-      if (room.enemies.length > 0) {
+      if (room.robots.length > 0) {
+        hints.push("Робота можно толкать.");
+      }
+
+      if (hasOtherEnemies) {
         hints.push("Стражи ходят после тебя.");
+      }
+
+      if (hasHunter) {
+        hints.push("Охотник идёт к тебе.");
       }
 
       status.textContent = hints.length
         ? `Дойди до финиша. ${hints.join(" ")}`
         : "Дойди до финиша.";
     } else {
+      const hunterWarning = hasHunter ? " Охотник идёт к тебе." : "";
+
       status.textContent = doorsOpen
-        ? "Двери открыты. Иди к финишу."
-        : "Найди способ открыть дверь.";
+        ? `Двери открыты. Иди к финишу.${hunterWarning}`
+        : `Найди способ открыть дверь.${hunterWarning}`;
     }
 
     status.className = "status";

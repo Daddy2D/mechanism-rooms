@@ -18,6 +18,7 @@ import { computeVisibility } from "./visibility.js";
 import { getTheme } from "./themes.js";
 import { drawEnemy, drawGuardGaze } from "./enemy-draw.js";
 import { drawEcho } from "./echo-draw.js";
+import { drawRobot } from "./robot-draw.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -179,6 +180,10 @@ export function drawRoom(ctx, state, time = 0) {
 
   for (const box of state.boxes) {
     drawBox(ctx, box.x * TILE, box.y * TILE);
+  }
+
+  for (const robot of state.robots) {
+    drawRobot(ctx, robot.x * TILE, robot.y * TILE, colors);
   }
 
   if (state.echo) {

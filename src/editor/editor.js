@@ -68,7 +68,9 @@ const PALETTE = [
   { id: "movingWall", char: "%", name: "Движущаяся стена" },
   { id: "guard", char: "G", name: "Страж" },
   { id: "patrol", char: "A", name: "Патрульный" },
-  { id: "echo", char: "Q", name: "Эхо" }
+  { id: "hunter", char: "H", name: "Охотник" },
+  { id: "echo", char: "Q", name: "Эхо" },
+  { id: "robot", char: "C", name: "Робот" }
 ];
 
 const canvas = document.getElementById("editorCanvas");

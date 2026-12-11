@@ -4,6 +4,7 @@ import { CAMPAIGN_ROOMS } from "../src/data/campaign.js";
 import { CHALLENGE_ROOMS } from "../src/data/challenges.js";
 import { ECHO_ROOMS } from "../src/data/echoes.js";
 import { GUARDS_ROOMS } from "../src/data/guards.js";
+import { HUNT_ROOMS } from "../src/data/hunts.js";
 import { WORKSHOP_ROOMS } from "../src/data/workshop.js";
 import { createRoom, solveRoom, validateRoomRows } from "../src/core/room.js";
 
@@ -81,6 +82,7 @@ checkGroup("Испытания", CHALLENGE_ROOMS);
 checkGroup("Мастерская", WORKSHOP_ROOMS);
 checkGroup("Стражи", GUARDS_ROOMS);
 checkGroup("Эхо", ECHO_ROOMS);
+checkGroup("Охота", HUNT_ROOMS);
 
 if (failed > 0) {
   console.error(`\nПроблемных комнат: ${failed}`);

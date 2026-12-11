@@ -3,12 +3,14 @@ import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { CHALLENGE_ROOMS } from "./data/challenges.js";
 import { ECHO_ROOMS } from "./data/echoes.js";
 import { GUARDS_ROOMS } from "./data/guards.js";
+import { HUNT_ROOMS } from "./data/hunts.js";
 import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import {
   getCampaignProgress,
   getChallengeProgress,
   getEchoesProgress,
   getGuardsProgress,
+  getHuntsProgress,
   getRooms,
   getWorkshopProgress,
   isCampaignRoomUnlocked,
@@ -16,6 +18,7 @@ import {
   resetChallengeProgress,
   resetEchoesProgress,
   resetGuardsProgress,
+  resetHuntsProgress,
   resetWorkshopProgress
 } from "./core/storage.js";
 import { formatTime } from "./core/scoring.js";
@@ -25,6 +28,7 @@ const challengeGrid = document.getElementById("challengeGrid");
 const workshopGrid = document.getElementById("workshopGrid");
 const guardsGrid = document.getElementById("guardsGrid");
 const echoesGrid = document.getElementById("echoesGrid");
+const huntsGrid = document.getElementById("huntsGrid");
 const customGroups = document.getElementById("customGroups");
 const customEmpty = document.getElementById("customEmpty");
 const progressText = document.getElementById("progressText");
@@ -32,11 +36,13 @@ const challengeProgressText = document.getElementById("challengeProgressText");
 const workshopProgressText = document.getElementById("workshopProgressText");
 const guardsProgressText = document.getElementById("guardsProgressText");
 const echoesProgressText = document.getElementById("echoesProgressText");
+const huntsProgressText = document.getElementById("huntsProgressText");
 const resetButton = document.getElementById("resetProgress");
 const resetChallengesButton = document.getElementById("resetChallenges");
 const resetWorkshopButton = document.getElementById("resetWorkshop");
 const resetGuardsButton = document.getElementById("resetGuards");
 const resetEchoesButton = document.getElementById("resetEchoes");
+const resetHuntsButton = document.getElementById("resetHunts");
 
 function starsText(result) {
   if (!result) {
@@ -195,6 +201,25 @@ function render() {
     );
   });
 
+  const huntsProgress = getHuntsProgress();
+
+  huntsProgressText.textContent = `Пройдено: ${progressSummary(huntsProgress, HUNT_ROOMS.length)}`;
+  huntsGrid.innerHTML = "";
+
+  HUNT_ROOMS.forEach((room, index) => {
+    huntsGrid.appendChild(
+      makeCard({
+        number: index + 1,
+        title: room.name,
+        note: room.note,
+        href: `index.html?hunts=${index}`,
+        completed: huntsProgress.completed.includes(index),
+        locked: false,
+        result: huntsProgress.results[index]
+      })
+    );
+  });
+
   const rooms = getRooms();
   customGroups.innerHTML = "";
   customEmpty.hidden = rooms.length > 0;
@@ -295,6 +320,15 @@ resetEchoesButton.addEventListener("click", () => {
   }
 
   resetEchoesProgress();
+  render();
+});
+
+resetHuntsButton.addEventListener("click", () => {
+  if (!confirm("Сбросить прогресс охоты? Свои комнаты останутся.")) {
+    return;
+  }
+
+  resetHuntsProgress();
   render();
 });
 

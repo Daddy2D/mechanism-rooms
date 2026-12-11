@@ -14,17 +14,20 @@ import {
   completeChallengeRoom,
   completeEchoRoom,
   completeGuardsRoom,
+  completeHuntRoom,
   completeWorkshopRoom,
   getCampaignProgress,
   getChallengeProgress,
   getEchoesProgress,
   getGuardsProgress,
+  getHuntsProgress,
   getWorkshopProgress,
   isCampaignRoomUnlocked,
   resetCampaignProgress,
   resetChallengeProgress,
   resetEchoesProgress,
   resetGuardsProgress,
+  resetHuntsProgress,
   resetWorkshopProgress
 } from "../src/core/storage.js";
 
@@ -255,5 +258,21 @@ describe("прогресс эха", () => {
     resetEchoesProgress();
 
     expect(getEchoesProgress().completed).toEqual([]);
+  });
+});
+
+describe("прогресс охоты", () => {
+  it("отмечает и сбрасывает пройденные комнаты", () => {
+    useStorage();
+
+    completeHuntRoom(2, { moves: 10, time: 30, stars: 2 });
+    completeHuntRoom(4);
+
+    expect(getHuntsProgress().completed).toEqual([2, 4]);
+    expect(getHuntsProgress().results[2].stars).toBe(2);
+
+    resetHuntsProgress();
+
+    expect(getHuntsProgress().completed).toEqual([]);
   });
 });

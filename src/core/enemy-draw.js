@@ -36,8 +36,18 @@ export function drawEnemy(ctx, px, py, enemy, colors) {
   const cx = px + TILE / 2;
   const cy = py + TILE / 2;
   const [dx, dy] = dirVector(enemy.dir);
-  const body = enemy.type === "guard" ? colors.danger : colors.accent;
-  const detail = enemy.type === "guard" ? colors.surface : colors.fg2;
+  const body =
+    enemy.type === "guard"
+      ? colors.danger
+      : enemy.type === "hunter"
+        ? colors.fg2
+        : colors.accent;
+  const detail =
+    enemy.type === "guard"
+      ? colors.surface
+      : enemy.type === "hunter"
+        ? colors.danger
+        : colors.fg2;
 
   ctx.save();
 
@@ -54,7 +64,29 @@ export function drawEnemy(ctx, px, py, enemy, colors) {
   roundRect(ctx, px + 13, py + 13, TILE - 26, 9, 5);
   ctx.fill();
 
-  if (enemy.type === "guard") {
+  if (enemy.type === "hunter") {
+    ctx.strokeStyle = detail;
+    ctx.lineWidth = 2;
+    roundRect(ctx, px + 9, py + 9, TILE - 18, TILE - 18, 10);
+    ctx.stroke();
+
+    ctx.fillStyle = detail;
+    ctx.beginPath();
+    ctx.arc(cx - 7, cy - 2, 4, 0, Math.PI * 2);
+    ctx.arc(cx + 7, cy - 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(px + 12, py + TILE - 12);
+    ctx.lineTo(px + 6, py + TILE - 5);
+    ctx.lineTo(px + 17, py + TILE - 8);
+    ctx.closePath();
+    ctx.moveTo(px + TILE - 12, py + TILE - 12);
+    ctx.lineTo(px + TILE - 6, py + TILE - 5);
+    ctx.lineTo(px + TILE - 17, py + TILE - 8);
+    ctx.closePath();
+    ctx.fill();
+  } else if (enemy.type === "guard") {
     ctx.fillStyle = detail;
     ctx.beginPath();
     ctx.arc(cx + dx * 5, cy + dy * 5, 7, 0, Math.PI * 2);
