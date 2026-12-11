@@ -37,6 +37,7 @@ const timeElement = document.getElementById("time");
 const resetButton = document.getElementById("resetBtn");
 const roomName = document.getElementById("roomName");
 const nextLink = document.getElementById("nextLink");
+const editLink = document.querySelector(".edit-link");
 const musicButton = document.getElementById("musicBtn");
 
 const params = new URLSearchParams(window.location.search);
@@ -99,9 +100,24 @@ if (params.has("campaign")) {
 } else if (params.has("room")) {
   source = "custom";
   savedRoom = getRoom(params.get("room"));
+
+  if (!savedRoom) {
+    window.location.replace("menu.html");
+    throw new Error("Комната не найдена.");
+  }
 } else {
   window.location.replace("menu.html");
   throw new Error("Нет выбранной комнаты.");
+}
+
+const customRoomId = source === "custom" ? params.get("room") : null;
+const editorReturnUrl = customRoomId
+  ? `editor.html?room=${encodeURIComponent(customRoomId)}`
+  : "editor.html";
+
+if (customRoomId) {
+  editLink.href = editorReturnUrl;
+  editLink.textContent = "Вернуться в редактор";
 }
 
 const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
@@ -259,6 +275,9 @@ function render() {
     ) {
       nextLink.textContent = "Следующая комната";
       nextLink.href = `index.html?workshop=${workshopIndex + 1}`;
+    } else if (customRoomId) {
+      nextLink.textContent = "Вернуться в редактор";
+      nextLink.href = editorReturnUrl;
     } else {
       nextLink.textContent = "В меню";
       nextLink.href = "menu.html";

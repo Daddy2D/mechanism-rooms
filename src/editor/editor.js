@@ -104,6 +104,10 @@ let dirty = false;
 let undoStack = [];
 let redoStack = [];
 let toastTimer = null;
+let discardDraft = false;
+
+const params = new URLSearchParams(window.location.search);
+const DRAFT_KEY = "mechanismRooms.editorDraft.v1";
 
 function draw() {
   const width = rows[0].length * TILE;
@@ -154,7 +158,116 @@ function showToast(text, type) {
 
 function setDirty(value) {
   dirty = value;
+
+  if (value) {
+    discardDraft = false;
+  }
+
   document.title = `${dirty ? "• " : ""}Редактор комнат — Комнаты`;
+}
+
+// Черновик живёт в sessionStorage: он нужен, если «Проверить» открылось
+// в текущей вкладке или пользователь вернулся назад. В новой вкладке
+// sessionStorage свой, поэтому чужие комнаты не подмешиваются.
+function persistDraft() {
+  if (discardDraft) {
+    clearDraft();
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        rows,
+        roomId,
+        name: nameInput.value,
+        pack: roomPack,
+        fog: fogEnabled,
+        fogRadius,
+        musicSeed,
+        musicMood,
+        theme: roomTheme,
+        dirty
+      })
+    );
+  } catch {
+    // Приватный режим может запрещать sessionStorage.
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Ничего страшного: черновик просто останется.
+  }
+}
+
+function readDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+
+    if (!raw) {
+      return null;
+    }
+
+    const data = JSON.parse(raw);
+
+    if (!Array.isArray(data.rows) || data.rows.length === 0) {
+      return null;
+    }
+
+    const width = data.rows[0].length;
+
+    if (
+      data.rows.length < MIN_ROOM_SIZE ||
+      data.rows.length > MAX_ROOM_SIZE ||
+      width < MIN_ROOM_SIZE ||
+      width > MAX_ROOM_SIZE
+    ) {
+      return null;
+    }
+
+    if (!data.rows.every(row => typeof row === "string" && row.length === width)) {
+      return null;
+    }
+
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function applyDraft(data) {
+  rows = data.rows.map(row => String(row));
+  roomId = typeof data.roomId === "string" && data.roomId ? data.roomId : null;
+  nameInput.value =
+    typeof data.name === "string" && data.name.trim()
+      ? data.name.slice(0, 40)
+      : "Моя комната";
+  roomPack = typeof data.pack === "string" ? data.pack.slice(0, 40) : "";
+  fogEnabled = Boolean(data.fog);
+  fogRadius = clampFogRadius(data.fogRadius, 5);
+  musicSeed = Number.isFinite(Number(data.musicSeed))
+    ? Math.min(9999, Math.max(1, Math.trunc(Number(data.musicSeed))))
+    : 1;
+  musicMood = ["calm", "bright", "dark"].includes(data.musicMood)
+    ? data.musicMood
+    : "calm";
+  roomTheme = ["classic", "winter", "fortress"].includes(data.theme)
+    ? data.theme
+    : "classic";
+  undoStack = [];
+  redoStack = [];
+  setDirty(Boolean(data.dirty));
+  refreshRooms(roomId);
+  syncSizeInputs();
+  syncFogInputs();
+  syncPackInput();
+  syncMusicInputs();
+  syncThemeInput();
+  draw();
 }
 
 function clampSize(value, fallback) {
@@ -726,6 +839,7 @@ function testRoom() {
     return;
   }
 
+  discardDraft = false;
   const url = `index.html?room=${encodeURIComponent(roomId)}`;
   const opened = window.open(url, "_blank");
 
@@ -907,6 +1021,16 @@ window.addEventListener("beforeunload", event => {
   event.returnValue = "";
 });
 
+window.addEventListener("pagehide", persistDraft);
+
+const backLink = document.querySelector(".back-link");
+
+if (backLink) {
+  backLink.addEventListener("click", () => {
+    discardDraft = true;
+  });
+}
+
 buildPalette();
 refreshRooms();
 colorSelect.value = selectedColor;
@@ -917,3 +1041,21 @@ syncPackInput();
 syncMusicInputs();
 syncThemeInput();
 draw();
+
+const requestedRoom = params.get("room");
+
+if (requestedRoom) {
+  savedSelect.value = requestedRoom;
+
+  if (savedSelect.value) {
+    loadSelected();
+  } else {
+    showToast("Комната не найдена. Открыт пустой редактор.", "error");
+  }
+} else {
+  const draft = readDraft();
+
+  if (draft) {
+    applyDraft(draft);
+  }
+}
