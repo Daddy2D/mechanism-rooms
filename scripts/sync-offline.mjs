@@ -17,17 +17,27 @@ export function getOfflineDest() {
   return process.env.MECHANISM_ROOMS_OFFLINE_DEST || DEFAULT_OFFLINE_DEST;
 }
 
-function copyDirectory(source, dest) {
+function syncDirectory(source, dest) {
   fs.mkdirSync(dest, { recursive: true });
 
-  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+  const sourceEntries = fs.readdirSync(source, { withFileTypes: true });
+  const sourceNames = new Set(sourceEntries.map(entry => entry.name));
+
+  for (const entry of fs.readdirSync(dest, { withFileTypes: true })) {
+    if (!sourceNames.has(entry.name)) {
+      fs.rmSync(path.join(dest, entry.name), { recursive: true, force: true });
+    }
+  }
+
+  for (const entry of sourceEntries) {
     const from = path.join(source, entry.name);
     const to = path.join(dest, entry.name);
 
     if (entry.isDirectory()) {
-      copyDirectory(from, to);
+      syncDirectory(from, to);
     } else if (entry.isFile()) {
       fs.copyFileSync(from, to);
+      fs.utimesSync(to, new Date(), new Date());
     }
   }
 }
@@ -58,12 +68,7 @@ export function syncOffline(source = "dist-offline") {
   const dest = path.join(base, path.basename(source));
 
   fs.mkdirSync(base, { recursive: true });
-
-  const temp = `${dest}.tmp`;
-  fs.rmSync(temp, { recursive: true, force: true });
-  copyDirectory(source, temp);
-  fs.rmSync(dest, { recursive: true, force: true });
-  fs.renameSync(temp, dest);
+  syncDirectory(source, dest);
 
   console.log(`Офлайн-версия скопирована: ${dest}`);
   return dest;
