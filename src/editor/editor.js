@@ -1,10 +1,12 @@
 import {
+  ENEMY_CHARS,
   TILE,
   MAX_ROOM_SIZE,
   MIN_ROOM_SIZE,
   createEmptyRoom,
   createRoom,
   resizeRoomRows,
+  sanitizeEnemyDirs,
   solveRoom,
   validateRoomRows
 } from "../core/room.js";
@@ -61,13 +63,16 @@ const PALETTE = [
   { id: "teleportFive", char: "5", name: "Телепорт 5" },
   { id: "teleportSix", char: "6", name: "Телепорт 6" },
   { id: "bridge", char: "~", name: "Мост" },
-  { id: "movingWall", char: "%", name: "Движущаяся стена" }
+  { id: "movingWall", char: "%", name: "Движущаяся стена" },
+  { id: "guard", char: "G", name: "Страж" },
+  { id: "patrol", char: "A", name: "Патрульный" }
 ];
 
 const canvas = document.getElementById("editorCanvas");
 const ctx = canvas.getContext("2d");
 const palette = document.getElementById("palette");
 const colorSelect = document.getElementById("tileColor");
+const directionSelect = document.getElementById("enemyDirection");
 const widthInput = document.getElementById("roomWidth");
 const heightInput = document.getElementById("roomHeight");
 const resizeBtn = document.getElementById("resizeBtn");
@@ -90,7 +95,9 @@ let rows = createEmptyRoom();
 let roomId = null;
 let selectedEntryId = "floor";
 let selectedColor = "red";
+let selectedDirection = "right";
 let selectedTile = ".";
+let enemyDirs = {};
 let fogEnabled = false;
 let fogRadius = 5;
 let musicSeed = 1;
@@ -121,7 +128,7 @@ function draw() {
     canvas.height = height;
   }
 
-  drawEditor(ctx, rows, hover, roomTheme);
+  drawEditor(ctx, rows, hover, roomTheme, enemyDirs);
   updateStatus();
   updateHistoryButtons();
   deleteBtn.disabled = !roomId;
@@ -188,6 +195,7 @@ function persistDraft() {
         musicSeed,
         musicMood,
         theme: roomTheme,
+        enemyDirs,
         dirty
       })
     );
@@ -258,6 +266,8 @@ function applyDraft(data) {
   roomTheme = ["classic", "winter", "fortress"].includes(data.theme)
     ? data.theme
     : "classic";
+  enemyDirs = sanitizeEnemyDirs(rows, data.enemyDirs);
+  selectedDirection = Object.values(enemyDirs)[0] || "right";
   undoStack = [];
   redoStack = [];
   setDirty(Boolean(data.dirty));
@@ -267,6 +277,7 @@ function applyDraft(data) {
   syncPackInput();
   syncMusicInputs();
   syncThemeInput();
+  syncDirectionInput();
   draw();
 }
 
@@ -342,6 +353,19 @@ function readThemeInput() {
   return roomTheme;
 }
 
+function syncDirectionInput() {
+  directionSelect.value = selectedDirection;
+}
+
+function readDirectionInput() {
+  selectedDirection = ["right", "down", "left", "up"].includes(
+    directionSelect.value
+  )
+    ? directionSelect.value
+    : "right";
+  return selectedDirection;
+}
+
 function readSizeInputs() {
   return {
     width: clampSize(widthInput.value, rows[0].length),
@@ -379,6 +403,7 @@ function resizeRoom() {
 
   snapshot();
   rows = nextRows;
+  enemyDirs = sanitizeEnemyDirs(rows, enemyDirs);
   setDirty(true);
   syncSizeInputs();
   draw();
@@ -386,7 +411,10 @@ function resizeRoom() {
 }
 
 function snapshot() {
-  undoStack.push(rows.slice());
+  undoStack.push({
+    rows: rows.slice(),
+    enemyDirs: { ...enemyDirs }
+  });
 
   if (undoStack.length > 60) {
     undoStack.shift();
@@ -401,8 +429,13 @@ function undo() {
     return;
   }
 
-  redoStack.push(rows.slice());
-  rows = undoStack.pop();
+  redoStack.push({
+    rows: rows.slice(),
+    enemyDirs: { ...enemyDirs }
+  });
+  const previous = undoStack.pop();
+  rows = previous.rows;
+  enemyDirs = previous.enemyDirs;
   setDirty(true);
   syncSizeInputs();
   draw();
@@ -413,8 +446,13 @@ function redo() {
     return;
   }
 
-  undoStack.push(rows.slice());
-  rows = redoStack.pop();
+  undoStack.push({
+    rows: rows.slice(),
+    enemyDirs: { ...enemyDirs }
+  });
+  const next = redoStack.pop();
+  rows = next.rows;
+  enemyDirs = next.enemyDirs;
   setDirty(true);
   syncSizeInputs();
   draw();
@@ -456,6 +494,14 @@ function paint(cell, char) {
   }
 
   next[cell.y][cell.x] = char;
+  const key = `${cell.x},${cell.y}`;
+
+  if (ENEMY_CHARS[char]) {
+    enemyDirs[key] = selectedDirection;
+  } else {
+    delete enemyDirs[key];
+  }
+
   rows = next.map(row => row.join(""));
   setDirty(true);
   draw();
@@ -510,7 +556,14 @@ function updatePalette() {
     const icon = button.querySelector(".palette-icon");
 
     if (icon) {
-      drawEditor(icon.getContext("2d"), [charFor(item)], null, roomTheme);
+      const char = charFor(item);
+      drawEditor(
+        icon.getContext("2d"),
+        [char],
+        null,
+        roomTheme,
+        ENEMY_CHARS[char] ? { "0,0": selectedDirection } : {}
+      );
     }
 
     button.classList.toggle("active", item.id === selectedEntryId);
@@ -545,6 +598,7 @@ function save() {
     pack: readPackInput(),
     rows,
     theme: readThemeInput(),
+    enemyDirs: sanitizeEnemyDirs(rows, enemyDirs),
     ...readFogInputs(),
     ...readMusicInputs()
   });
@@ -555,6 +609,7 @@ function save() {
   }
 
   roomId = saved.id;
+  enemyDirs = saved.enemyDirs;
   nameInput.value = saved.name;
   setDirty(false);
   refreshRooms(roomId);
@@ -580,6 +635,8 @@ function resetEditor(
 ) {
   rows = createEmptyRoom(width, height);
   roomId = null;
+  enemyDirs = {};
+  selectedDirection = "right";
   fogEnabled = Boolean(fog);
   fogRadius = clampFogRadius(radius, 5);
   roomPack = typeof pack === "string" ? pack.slice(0, 40) : "";
@@ -602,6 +659,7 @@ function resetEditor(
   syncPackInput();
   syncMusicInputs();
   syncThemeInput();
+  syncDirectionInput();
   draw();
 }
 
@@ -658,6 +716,8 @@ function loadSelected() {
   roomTheme = ["classic", "winter", "fortress"].includes(room.theme)
     ? room.theme
     : "classic";
+  enemyDirs = sanitizeEnemyDirs(room.rows, room.enemyDirs);
+  selectedDirection = Object.values(enemyDirs)[0] || "right";
   fogEnabled = Boolean(room.fog);
   fogRadius = clampFogRadius(room.fogRadius, 5);
   undoStack = [];
@@ -668,6 +728,7 @@ function loadSelected() {
   syncPackInput();
   syncMusicInputs();
   syncThemeInput();
+  syncDirectionInput();
   draw();
 }
 
@@ -726,6 +787,7 @@ function exportRoom() {
     pack: readPackInput(),
     rows,
     theme: readThemeInput(),
+    enemyDirs: sanitizeEnemyDirs(rows, enemyDirs),
     ...readFogInputs(),
     ...readMusicInputs(),
     updatedAt: Date.now()
@@ -807,6 +869,8 @@ function importRoom(file) {
       roomTheme = ["classic", "winter", "fortress"].includes(data.theme)
         ? data.theme
         : "classic";
+      enemyDirs = sanitizeEnemyDirs(rows, data.enemyDirs);
+      selectedDirection = Object.values(enemyDirs)[0] || "right";
       fogEnabled = Boolean(data.fog);
       fogRadius = clampFogRadius(data.fogRadius, 5);
       nameInput.value =
@@ -822,6 +886,7 @@ function importRoom(file) {
       syncPackInput();
       syncMusicInputs();
       syncThemeInput();
+      syncDirectionInput();
       draw();
       showToast("Комната загружена. Не забудь сохранить.", "success");
     } catch (error) {
@@ -856,7 +921,9 @@ function checkSolution() {
     return;
   }
 
-  const result = solveRoom(createRoom(rows));
+  const result = solveRoom(
+    createRoom(rows, { enemyDirs: sanitizeEnemyDirs(rows, enemyDirs) })
+  );
 
   if (result.solvable) {
     status.textContent = `Решение есть: ${result.moves} ходов`;
@@ -890,6 +957,14 @@ canvas.addEventListener("pointerdown", event => {
     canvas.setPointerCapture(event.pointerId);
   } catch {
     // Синтетические события и некоторые браузеры не дают захват.
+  }
+
+  const tile = rows[cell.y][cell.x];
+
+  if (event.button !== 2 && ENEMY_CHARS[tile]) {
+    selectedDirection = enemyDirs[`${cell.x},${cell.y}`] || "right";
+    syncDirectionInput();
+    updatePalette();
   }
 
   paint(cell, event.button === 2 ? "." : selectedTile);
@@ -965,6 +1040,11 @@ colorSelect.addEventListener("change", () => {
   updatePalette();
 });
 
+directionSelect.addEventListener("change", () => {
+  readDirectionInput();
+  updatePalette();
+});
+
 document.getElementById("newBtn").addEventListener("click", newRoom);
 resizeBtn.addEventListener("click", resizeRoom);
 document.getElementById("saveBtn").addEventListener("click", save);
@@ -1034,12 +1114,14 @@ if (backLink) {
 buildPalette();
 refreshRooms();
 colorSelect.value = selectedColor;
+directionSelect.value = selectedDirection;
 nameInput.value = "Моя комната";
 syncSizeInputs();
 syncFogInputs();
 syncPackInput();
 syncMusicInputs();
 syncThemeInput();
+syncDirectionInput();
 draw();
 
 const requestedRoom = params.get("room");

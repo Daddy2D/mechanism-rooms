@@ -31,6 +31,19 @@ describe("пак комнат", () => {
     expect(parsed.rooms[1].rows).toHaveLength(8);
   });
 
+  it("сохраняет направления врагов", () => {
+    const pack = buildRoomPack([
+      {
+        name: "Страж",
+        rows: ["#######", "#P.G.X#", "#######"],
+        enemyDirs: { "3,1": "left" }
+      }
+    ]);
+
+    expect(pack.rooms[0].enemyDirs).toEqual({ "3,1": "left" });
+    expect(parseRoomPack(pack).rooms[0].enemyDirs).toEqual({ "3,1": "left" });
+  });
+
   it("не собирает пак с битой комнатой", () => {
     expect(() =>
       buildRoomPack([{ name: "Битая", rows: ["###", "#P#", "###"] }])

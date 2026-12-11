@@ -4,7 +4,7 @@
 // Один JSON содержит несколько комнат. Формат:
 // { version: 1, type: "pack", name, rooms: [{ name, rows }] }.
 
-import { validateRoomRows } from "./room.js";
+import { sanitizeEnemyDirs, validateRoomRows } from "./room.js";
 
 const MAX_NAME = 40;
 
@@ -58,6 +58,7 @@ export function buildRoomPack(rooms, name = "Комнаты класса") {
       name: cleanName(room.name, `Комната ${index + 1}`),
       pack: cleanName(room.pack, ""),
       rows,
+      enemyDirs: sanitizeEnemyDirs(rows, room.enemyDirs),
       ...fogFields(room)
     };
   });
@@ -104,6 +105,7 @@ export function parseRoomPack(raw) {
       name: cleanName(room.name, `Комната ${index + 1}`),
       pack: cleanName(raw.name, "Комнаты класса"),
       rows,
+      enemyDirs: sanitizeEnemyDirs(rows, room.enemyDirs),
       ...fogFields(room)
     };
   });

@@ -86,8 +86,17 @@
             <option value="green">Зелёный</option>
           </select>
         </label>
+        <label class="field color-field">
+          <span>Направление</span>
+          <select id="enemyDirection" aria-label="Направление врага">
+            <option value="right">Вправо</option>
+            <option value="down">Вниз</option>
+            <option value="left">Влево</option>
+            <option value="up">Вверх</option>
+          </select>
+        </label>
         <div id="palette" class="palette"></div>
-        <p class="hint">Левый клик — поставить, правый — стереть. Цифры 1–9 переключают клетку, цвет берётся из списка выше.</p>
+        <p class="hint">Левый клик — поставить, правый — стереть. Цифры 1–9 переключают клетку, цвет и направление берутся из списков выше.</p>
       </section>
 
       <section class="card">

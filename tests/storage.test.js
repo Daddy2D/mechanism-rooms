@@ -102,6 +102,20 @@ describe("хранилище комнат", () => {
     expect(getRooms()).toHaveLength(1);
   });
 
+  it("сохраняет направления врагов", () => {
+    useStorage();
+
+    const saved = saveRoom({
+      name: "Страж",
+      rows: ["#######", "#P.G.X#", "#######"],
+      enemyDirs: { "3,1": "left" }
+    });
+
+    expect(saved).not.toBeNull();
+    expect(saved.enemyDirs).toEqual({ "3,1": "left" });
+    expect(getRoom(saved.id).enemyDirs).toEqual({ "3,1": "left" });
+  });
+
   it("не сохраняет комнату с ошибкой", () => {
     useStorage();
 
