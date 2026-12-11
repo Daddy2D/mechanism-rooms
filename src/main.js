@@ -374,6 +374,8 @@ function apply(next) {
     return;
   }
 
+  notice = "";
+  clearTimeout(noticeTimer);
   history.push(room);
 
   if (history.length > 120) {
