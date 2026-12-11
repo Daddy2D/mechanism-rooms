@@ -13,28 +13,42 @@ import {
 import {
   completeCampaignRoom,
   completeChallengeRoom,
+  completeWorkshopRoom,
   getRoom,
   isCampaignRoomUnlocked
 } from "./core/storage.js";
 import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { CHALLENGE_ROOMS } from "./data/challenges.js";
+import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import { drawRoom } from "./core/render.js";
+import { formatTime, starsFor } from "./core/scoring.js";
+import {
+  isMusicMuted,
+  setMusicMuted,
+  startRoomMusic,
+  stopRoomMusic
+} from "./core/music.js";
 
 const canvas = document.getElementById("roomCanvas");
 const ctx = canvas.getContext("2d");
 const status = document.getElementById("status");
 const moves = document.getElementById("moves");
+const timeElement = document.getElementById("time");
 const resetButton = document.getElementById("resetBtn");
 const roomName = document.getElementById("roomName");
 const nextLink = document.getElementById("nextLink");
+const musicButton = document.getElementById("musicBtn");
 
 const params = new URLSearchParams(window.location.search);
 let source = "demo";
 let campaignIndex = null;
 let challengeIndex = null;
+let workshopIndex = null;
 let savedRoom;
 let recorded = false;
 let history = [];
+let startedAt = Date.now();
+let finalResult = null;
 
 if (params.has("campaign")) {
   campaignIndex = Number(params.get("campaign"));
@@ -65,6 +79,20 @@ if (params.has("campaign")) {
 
   source = "challenge";
   savedRoom = CHALLENGE_ROOMS[challengeIndex];
+} else if (params.has("workshop")) {
+  workshopIndex = Number(params.get("workshop"));
+
+  if (
+    !Number.isInteger(workshopIndex) ||
+    workshopIndex < 0 ||
+    workshopIndex >= WORKSHOP_ROOMS.length
+  ) {
+    window.location.replace("menu.html");
+    throw new Error("Комната мастерской недоступна.");
+  }
+
+  source = "workshop";
+  savedRoom = WORKSHOP_ROOMS[workshopIndex];
 } else if (params.has("room")) {
   source = "custom";
   savedRoom = getRoom(params.get("room"));
@@ -86,17 +114,66 @@ if (savedRoom) {
       ? `${campaignIndex + 1}. `
       : source === "challenge"
         ? `Испытание ${challengeIndex + 1}. `
-        : "";
+        : source === "workshop"
+          ? `Мастерская ${workshopIndex + 1}. `
+          : "";
   roomName.textContent = `${prefix}${savedRoom.name}`;
   document.title = `${savedRoom.name} — Комнаты`;
 }
+
+let musicStarted = false;
+let musicMuted = isMusicMuted();
+
+function hashString(value) {
+  let hash = 0;
+
+  for (let i = 0; i < value.length; i++) {
+    hash = (hash * 31 + value.charCodeAt(i)) | 0;
+  }
+
+  return (Math.abs(hash) % 9999) + 1;
+}
+
+const musicSeed =
+  Number(savedRoom && savedRoom.musicSeed) ||
+  hashString((savedRoom && savedRoom.name) || "room");
+const musicMood = (savedRoom && savedRoom.musicMood) || "calm";
+
+function updateMusicButton() {
+  musicButton.textContent = musicMuted ? "Музыка: выкл" : "Музыка: вкл";
+}
+
+function startMusic() {
+  if (musicStarted || musicMuted) {
+    return;
+  }
+
+  startRoomMusic(musicSeed, musicMood);
+  musicStarted = true;
+}
+
+function toggleMusic() {
+  musicMuted = !musicMuted;
+  setMusicMuted(musicMuted);
+
+  if (musicMuted) {
+    stopRoomMusic();
+    musicStarted = false;
+  } else {
+    startMusic();
+  }
+
+  updateMusicButton();
+}
+
+updateMusicButton();
 
 function allDoorsOpen(state) {
   const map = doorOpenMap(state);
 
   for (const row of state.base) {
     for (const tile of row) {
-      if ((tile === "D" || DOOR_COLORS[tile]) && !map[tile]) {
+      if ((tile === "D" || tile === "t" || DOOR_COLORS[tile]) && !map[tile]) {
         return false;
       }
     }
@@ -105,24 +182,41 @@ function allDoorsOpen(state) {
   return true;
 }
 
+function elapsedSeconds() {
+  return Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+}
+
 function render() {
   canvas.width = room.width * 56;
   canvas.height = room.height * 56;
   drawRoom(ctx, room);
 
   moves.textContent = `Ходов: ${room.moves}`;
+  timeElement.textContent = `Время: ${formatTime(elapsedSeconds())}`;
 
   if (room.solved) {
-    status.textContent = "Комната решена!";
+    if (!finalResult) {
+      finalResult = {
+        moves: room.moves,
+        time: Math.max(1, elapsedSeconds()),
+        stars: starsFor(room.moves, savedRoom ? savedRoom.par : 0)
+      };
+    }
+
+    const stars = Math.max(0, Math.min(3, finalResult.stars || 1));
+    status.textContent = `Комната решена! ${"★".repeat(stars)}${"☆".repeat(3 - stars)} · ${formatTime(finalResult.time)}`;
     status.className = "status ok";
     nextLink.hidden = false;
 
     if (!recorded) {
       if (source === "campaign") {
-        completeCampaignRoom(campaignIndex);
+        completeCampaignRoom(campaignIndex, finalResult);
         recorded = true;
       } else if (source === "challenge") {
-        completeChallengeRoom(challengeIndex);
+        completeChallengeRoom(challengeIndex, finalResult);
+        recorded = true;
+      } else if (source === "workshop") {
+        completeWorkshopRoom(workshopIndex, finalResult);
         recorded = true;
       }
     }
@@ -136,6 +230,12 @@ function render() {
     ) {
       nextLink.textContent = "Следующее испытание";
       nextLink.href = `index.html?challenge=${challengeIndex + 1}`;
+    } else if (
+      source === "workshop" &&
+      workshopIndex + 1 < WORKSHOP_ROOMS.length
+    ) {
+      nextLink.textContent = "Следующая комната";
+      nextLink.href = `index.html?workshop=${workshopIndex + 1}`;
     } else {
       nextLink.textContent = "В меню";
       nextLink.href = "menu.html";
@@ -145,7 +245,7 @@ function render() {
 
     const mirror = adjacentMirror(room);
     const laser = adjacentLaser(room);
-    const hasDoor = room.base.some(row => /[Ddef]/.test(row));
+    const hasDoor = room.base.some(row => /[Ddeft]/.test(row));
     const doorsOpen = hasDoor && allDoorsOpen(room);
 
     if (mirror) {
@@ -189,6 +289,8 @@ function reset() {
   room = resetRoom(room);
   history = [];
   recorded = false;
+  finalResult = null;
+  startedAt = Date.now();
   render();
 }
 
@@ -207,6 +309,8 @@ function handleKey(event) {
   if (event.repeat) {
     return;
   }
+
+  startMusic();
 
   const directions = {
     ArrowUp: "up",
@@ -254,4 +358,13 @@ function handleKey(event) {
 
 window.addEventListener("keydown", handleKey);
 resetButton.addEventListener("click", reset);
+musicButton.addEventListener("click", toggleMusic);
+window.addEventListener("pointerdown", startMusic, { once: true });
+
+setInterval(() => {
+  if (!room.solved) {
+    timeElement.textContent = `Время: ${formatTime(elapsedSeconds())}`;
+  }
+}, 1000);
+
 render();

@@ -19,7 +19,13 @@ function fogFields(room) {
     fog: Boolean(room.fog),
     fogRadius: Number.isFinite(Number(room.fogRadius))
       ? Math.min(10, Math.max(2, Math.trunc(Number(room.fogRadius))))
-      : 5
+      : 5,
+    musicSeed: Number.isFinite(Number(room.musicSeed))
+      ? Math.min(9999, Math.max(1, Math.trunc(Number(room.musicSeed))))
+      : 1,
+    musicMood: ["calm", "bright", "dark"].includes(room.musicMood)
+      ? room.musicMood
+      : "calm"
   };
 }
 
@@ -47,6 +53,7 @@ export function buildRoomPack(rooms, name = "Комнаты класса") {
 
     return {
       name: cleanName(room.name, `Комната ${index + 1}`),
+      pack: cleanName(room.pack, ""),
       rows,
       ...fogFields(room)
     };
@@ -92,6 +99,7 @@ export function parseRoomPack(raw) {
 
     return {
       name: cleanName(room.name, `Комната ${index + 1}`),
+      pack: cleanName(raw.name, "Комнаты класса"),
       rows,
       ...fogFields(room)
     };

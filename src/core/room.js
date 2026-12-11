@@ -5,13 +5,30 @@
 // поэтому одну и ту же комнату можно сбросить без перезагрузки.
 
 export const TILE = 56;
+export const TIMER_MOVES = 6;
 export const ROOM_CHARS = new Set([
-  "#", ".", "P", "B", "b", "D", "d", "e", "f", "X",
+  "#", ".", "P", "B", "b", "D", "d", "e", "f", "t", "X",
   "L", "J", "K", "M", "N", "R", "S", "T",
-  "1", "2", "~", "%", "*", "r", "o", "g"
+  "1", "2", "3", "4", "5", "6", "~", "%", "*", "r", "o", "g",
+  "u", "v", "w"
 ]);
 
-export const TELEPORT_CHARS = new Set(["1", "2"]);
+export const TELEPORT_CHARS = new Set(["1", "2", "3", "4", "5", "6"]);
+
+export const TELEPORT_PAIRS = {
+  1: "2",
+  2: "1",
+  3: "4",
+  4: "3",
+  5: "6",
+  6: "5"
+};
+
+export const BUTTON_COLORS = {
+  u: "red",
+  v: "orange",
+  w: "green"
+};
 
 export const LASER_DIRECTIONS = [
   [1, 0],
@@ -45,7 +62,7 @@ export const RECEIVER_COLORS = {
   T: "green"
 };
 
-// Цветная дверь открывается только приёмниками своего цвета.
+// Цветная дверь открывается приёмниками или кнопкой своего цвета.
 export const DOOR_COLORS = {
   d: "red",
   e: "orange",
@@ -75,8 +92,7 @@ export function parseRoomRows(rows, options = {}) {
 
   let player = null;
   let exit = null;
-  let teleportOne = 0;
-  let teleportTwo = 0;
+  const teleportCounts = {};
   const boxes = [];
   const mirrors = [];
   const lasers = [];
@@ -134,12 +150,8 @@ export function parseRoomRows(rows, options = {}) {
         exit = { x, y };
       }
 
-      if (char === "1") {
-        teleportOne += 1;
-      }
-
-      if (char === "2") {
-        teleportTwo += 1;
+      if (TELEPORT_CHARS.has(char)) {
+        teleportCounts[char] = (teleportCounts[char] || 0) + 1;
       }
 
       line.push(char);
@@ -156,8 +168,22 @@ export function parseRoomRows(rows, options = {}) {
     throw new Error("В комнате нет финиша X.");
   }
 
-  if (teleportOne + teleportTwo > 0 && (teleportOne !== 1 || teleportTwo !== 1)) {
-    throw new Error("Для телепорта нужны ровно две клетки: 1 и 2.");
+  for (const [first, second] of [
+    ["1", "2"],
+    ["3", "4"],
+    ["5", "6"]
+  ]) {
+    const firstCount = teleportCounts[first] || 0;
+    const secondCount = teleportCounts[second] || 0;
+
+    if (
+      firstCount + secondCount > 0 &&
+      (firstCount !== 1 || secondCount !== 1)
+    ) {
+      throw new Error(
+        `Для каждой пары телепорта нужны ровно две клетки: ${first} и ${second}.`
+      );
+    }
   }
 
   return { base, width, height: rows.length, player, boxes, mirrors, lasers, exit };
@@ -183,6 +209,7 @@ export function createRoom(rows, options = {}) {
     fog: Boolean(options.fog),
     fogRadius,
     explored: new Set(),
+    timer: 0,
     moves: 0,
     solved: false
   };
@@ -261,7 +288,8 @@ export function validateRoomRows(rows) {
     const rowsText = rows.join("");
     const hasButton = rowsText.includes("b");
     const hasDoor = rowsText.includes("D");
-    const hasAnyDoor = /[Ddef]/.test(rowsText);
+    const hasTimerDoor = rowsText.includes("t");
+    const hasAnyDoor = /[Ddeft]/.test(rowsText);
     const hasBridge = rowsText.includes("~");
     const hasMovingWall = rowsText.includes("%");
     const hasLaser = /[LJK]/.test(rowsText);
@@ -269,9 +297,14 @@ export function validateRoomRows(rows) {
     const hasMirror = rowsText.includes("M") || rowsText.includes("N");
     const hasPrism = rowsText.includes(PRISM);
     const hasFilter = /[rog]/.test(rowsText);
+    const hasColorButton = /[uvw]/.test(rowsText);
 
     if (hasDoor && !hasButton && !hasReceiver) {
       warnings.push("Есть дверь, но нет кнопки или приёмника: дверь не откроется.");
+    }
+
+    if (hasTimerDoor && !hasButton) {
+      warnings.push("Есть дверь с таймером, но нет кнопки.");
     }
 
     if (hasButton && !hasAnyDoor && !hasBridge && !hasMovingWall) {
@@ -282,7 +315,7 @@ export function validateRoomRows(rows) {
       warnings.push("Есть мост или движущаяся стена, но нет кнопки.");
     }
 
-    if (parsed.boxes.length > 0 && !hasButton) {
+    if (parsed.boxes.length > 0 && !hasButton && !hasColorButton) {
       warnings.push("Есть ящик, но нет кнопки.");
     }
 
@@ -338,9 +371,28 @@ export function validateRoomRows(rows) {
       const receiverChar = Object.keys(RECEIVER_COLORS).find(
         key => RECEIVER_COLORS[key] === color
       );
+      const buttonChar = Object.keys(BUTTON_COLORS).find(
+        key => BUTTON_COLORS[key] === color
+      );
+      const hasMatchingReceiver = receiverChar && rowsText.includes(receiverChar);
+      const hasMatchingButton = buttonChar && rowsText.includes(buttonChar);
 
-      if (receiverChar && !rowsText.includes(receiverChar)) {
-        warnings.push(`Дверь «${color}» без приёмника этого цвета.`);
+      if (!hasMatchingReceiver && !hasMatchingButton) {
+        warnings.push(`Дверь «${color}» без приёмника и кнопки этого цвета.`);
+      }
+    }
+
+    for (const [buttonChar, color] of Object.entries(BUTTON_COLORS)) {
+      if (!rowsText.includes(buttonChar)) {
+        continue;
+      }
+
+      const doorChar = Object.keys(DOOR_COLORS).find(
+        key => DOOR_COLORS[key] === color
+      );
+
+      if (doorChar && !rowsText.includes(doorChar)) {
+        warnings.push(`Кнопка «${color}» без двери этого цвета.`);
       }
     }
   }
@@ -500,6 +552,48 @@ export function buttonState(state) {
   };
 }
 
+export function coloredButtonState(state, color) {
+  let total = 0;
+  let pressed = 0;
+
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      if (BUTTON_COLORS[state.base[y][x]] !== color) {
+        continue;
+      }
+
+      total += 1;
+
+      if (
+        (state.player.x === x && state.player.y === y) ||
+        boxAt(state, x, y)
+      ) {
+        pressed += 1;
+      }
+    }
+  }
+
+  return {
+    total,
+    pressed,
+    all: total > 0 && pressed === total
+  };
+}
+
+function tick(state, next) {
+  const before = buttonState(state).all;
+  const after = buttonState(next).all;
+  let timer = state.timer || 0;
+
+  if (after && !before) {
+    timer = TIMER_MOVES;
+  } else if (timer > 0) {
+    timer -= 1;
+  }
+
+  return { ...next, timer };
+}
+
 export function teleportPair(state, x, y) {
   const tile = tileAt(state, x, y);
 
@@ -507,7 +601,11 @@ export function teleportPair(state, x, y) {
     return null;
   }
 
-  const target = tile === "1" ? "2" : "1";
+  const target = TELEPORT_PAIRS[tile];
+
+  if (!target) {
+    return null;
+  }
 
   for (let ty = 0; ty < state.height; ty++) {
     for (let tx = 0; tx < state.width; tx++) {
@@ -556,11 +654,11 @@ export function rotateMirror(state, x, y) {
       : item
   );
 
-  return {
+  return tick(state, {
     ...state,
     mirrors,
     moves: state.moves + 1
-  };
+  });
 }
 
 export function rotateAdjacentMirror(state) {
@@ -600,11 +698,11 @@ export function rotateLaser(state, x, y) {
     item === laser ? { ...item, dir: [...dir] } : item
   );
 
-  return {
+  return tick(state, {
     ...state,
     lasers,
     moves: state.moves + 1
-  };
+  });
 }
 
 export function activateLaser(state, x, y) {
@@ -614,13 +712,13 @@ export function activateLaser(state, x, y) {
     return state;
   }
 
-  return {
+  return tick(state, {
     ...state,
     lasers: state.lasers.map(item =>
       item === laser ? { ...item, active: true } : item
     ),
     moves: state.moves + 1
-  };
+  });
 }
 
 export function interactLaser(state, x, y) {
@@ -664,13 +762,17 @@ export function doorOpenMap(state) {
     beam.receivers.length > 0 && beam.receivers.every(receiver => receiver.powered);
 
   const map = {
-    D: buttons.all || allReceivers
+    D: buttons.all || allReceivers,
+    t: (state.timer || 0) > 0
   };
 
   for (const [tile, color] of Object.entries(DOOR_COLORS)) {
     const group = beam.receivers.filter(receiver => receiver.color === color);
+    const coloredButtons = coloredButtonState(state, color);
 
-    map[tile] = group.length > 0 && group.every(receiver => receiver.powered);
+    map[tile] =
+      coloredButtons.all ||
+      (group.length > 0 && group.every(receiver => receiver.powered));
   }
 
   return map;
@@ -701,6 +803,7 @@ export function beamPath(state) {
   const paths = [];
   const allCells = [];
   const buttons = buttonState(state);
+  const timerOpen = (state.timer || 0) > 0;
   const queue = [];
 
   for (const laser of state.lasers) {
@@ -744,6 +847,7 @@ export function beamPath(state) {
         tile === "2" ||
         tile === "D" ||
         DOOR_COLORS[tile] ||
+        (tile === "t" && !timerOpen) ||
         (tile === "%" && !buttons.all) ||
         boxAt(state, x, y)
       ) {
@@ -838,7 +942,7 @@ function blocked(
     return true;
   }
 
-  if (tile === "D" || DOOR_COLORS[tile]) {
+  if (tile === "D" || tile === "t" || DOOR_COLORS[tile]) {
     return !doors[tile];
   }
 
@@ -865,6 +969,7 @@ export function move(state, dx, dy) {
 
   const box = boxAt(state, targetX, targetY);
   let boxes = state.boxes;
+  let playerTeleported = false;
 
   if (box) {
     const beyondX = targetX + dx;
@@ -875,38 +980,65 @@ export function move(state, dx, dy) {
       blocked(state, beyondX, beyondY, doors, buttons) ||
       boxAt(state, beyondX, beyondY) ||
       beyondTile === "X" ||
-      beyondTile === "1" ||
-      beyondTile === "2" ||
       beyondTile === "~" ||
       beyondTile === "%"
     ) {
       return state;
     }
 
+    let boxX = beyondX;
+    let boxY = beyondY;
+    let boxTeleported = false;
+
+    if (TELEPORT_CHARS.has(beyondTile)) {
+      const pair = teleportPair(state, beyondX, beyondY);
+
+      if (
+        !pair ||
+        blocked(state, pair.x, pair.y, doors, buttons) ||
+        boxAt(state, pair.x, pair.y) ||
+        (state.player.x === pair.x && state.player.y === pair.y)
+      ) {
+        return state;
+      }
+
+      boxX = pair.x;
+      boxY = pair.y;
+      boxTeleported = true;
+    }
+
     boxes = state.boxes.map(item =>
-      item === box ? { x: beyondX, y: beyondY } : item
+      item === box ? { x: boxX, y: boxY } : item
     );
+
+    if (boxTeleported) {
+      playerTeleported = true;
+    }
   }
 
   let playerX = targetX;
   let playerY = targetY;
   const targetTile = tileAt(state, targetX, targetY);
 
-  if (targetTile === "1" || targetTile === "2") {
+  if (TELEPORT_CHARS.has(targetTile) && !playerTeleported) {
     const pair = teleportPair(state, targetX, targetY);
 
     if (pair) {
+      if (boxAt(state, pair.x, pair.y)) {
+        return state;
+      }
+
       playerX = pair.x;
       playerY = pair.y;
     }
   }
 
-  const next = {
+  const next = tick(state, {
     ...state,
     player: { x: playerX, y: playerY },
     boxes,
     moves: state.moves + 1
-  };
+  });
 
   next.solved =
     next.player.x === next.exit.x && next.player.y === next.exit.y;
@@ -1002,5 +1134,5 @@ function stateKey(state) {
     .sort()
     .join("|");
 
-  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}`;
+  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}|${state.timer || 0}`;
 }

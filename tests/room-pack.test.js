@@ -6,7 +6,7 @@ describe("пак комнат", () => {
   it("собирает и разбирает несколько комнат", () => {
     const pack = buildRoomPack(
       [
-        { name: "Первая", rows: createEmptyRoom(), fog: true, fogRadius: 7 },
+        { name: "Первая", pack: "Класс", musicSeed: 42, musicMood: "bright", rows: createEmptyRoom(), fog: true, fogRadius: 7 },
         { name: "Вторая", rows: createEmptyRoom() }
       ],
       "Класс"
@@ -24,6 +24,9 @@ describe("пак комнат", () => {
     expect(parsed.rooms[0].name).toBe("Первая");
     expect(parsed.rooms[0].fog).toBe(true);
     expect(parsed.rooms[0].fogRadius).toBe(7);
+    expect(parsed.rooms[0].pack).toBe("Класс");
+    expect(parsed.rooms[0].musicSeed).toBe(42);
+    expect(parsed.rooms[0].musicMood).toBe("bright");
     expect(parsed.rooms[1].rows).toHaveLength(8);
   });
 

@@ -54,8 +54,12 @@ export function drawEditor(ctx, rows, hover) {
         drawBox(ctx, px, py);
       } else if (tile === "b") {
         drawButton(ctx, px, py);
+      } else if (tile === "u" || tile === "v" || tile === "w") {
+        drawButton(ctx, px, py, tile);
       } else if (tile === "D" || tile === "d" || tile === "e" || tile === "f") {
         drawDoor(ctx, px, py, tile);
+      } else if (tile === "t") {
+        drawTimerDoor(ctx, px, py);
       } else if (tile === "X") {
         drawExit(ctx, px, py);
       } else if (tile === "L" || tile === "J" || tile === "K") {
@@ -68,7 +72,7 @@ export function drawEditor(ctx, rows, hover) {
         drawPrism(ctx, px, py);
       } else if (tile === "r" || tile === "o" || tile === "g") {
         drawFilter(ctx, px, py, tile);
-      } else if (tile === "1" || tile === "2") {
+      } else if (tile === "1" || tile === "2" || tile === "3" || tile === "4" || tile === "5" || tile === "6") {
         drawTeleport(ctx, px, py, tile);
       } else if (tile === "~") {
         drawBridge(ctx, px, py);
@@ -107,12 +111,23 @@ function drawDoor(ctx, px, py, tile = "D") {
   ctx.strokeRect(px + 12, py + 4, TILE - 24, TILE - 8);
 }
 
-function drawButton(ctx, px, py) {
+function drawTimerDoor(ctx, px, py) {
+  ctx.fillStyle = colors.accent;
+  ctx.fillRect(px + 12, py + 4, TILE - 24, TILE - 8);
+  ctx.strokeStyle = colors.warm;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(px + 12, py + 4, TILE - 24, TILE - 8);
+}
+
+function drawButton(ctx, px, py, tile = "b") {
+  const color =
+    tile === "u" ? colors.danger : tile === "v" ? colors.accent : tile === "w" ? colors.success : colors.warm;
+
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, TILE * 0.24, 0, Math.PI * 2);
-  ctx.fillStyle = colors.warm;
+  ctx.fillStyle = color;
   ctx.fill();
-  ctx.strokeStyle = colors.accent;
+  ctx.strokeStyle = tile === "b" ? colors.accent : color;
   ctx.lineWidth = 3;
   ctx.stroke();
 }
@@ -233,7 +248,10 @@ function drawFilter(ctx, px, py, tile) {
 }
 
 function drawTeleport(ctx, px, py, tile) {
-  const color = tile === "1" ? colors.accent : colors.success;
+  const pair = Math.ceil(Number(tile) / 2);
+  const color = [colors.accent, colors.success, colors.danger][
+    (pair - 1) % 3
+  ];
 
   ctx.strokeStyle = color;
   ctx.lineWidth = 4;

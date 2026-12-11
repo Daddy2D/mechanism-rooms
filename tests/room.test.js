@@ -478,17 +478,6 @@ describe("комната", () => {
     expect(solved.solved).toBe(true);
   });
 
-  it("ящик нельзя толкнуть на телепорт", () => {
-    const room = createRoom([
-      "#########",
-      "#PB1..2X#",
-      "#########"
-    ]);
-    const next = movePlayer(room, "right");
-
-    expect(next).toBe(room);
-  });
-
   it("телепорт требует ровно две клетки", () => {
     expect(() =>
       createRoom([
@@ -581,5 +570,66 @@ describe("комната", () => {
 
     expect(near.player.x).toBe(2);
     expect(blocked.player.x).toBe(2);
+  });
+
+  it("таймерная дверь открывается кнопкой на шесть ходов", () => {
+    const room = createRoom([
+      "##########",
+      "#P.b.t..X#",
+      "#........#",
+      "##########"
+    ]);
+    const onButton = walk(room, ["right", "right"]);
+
+    expect(doorOpenMap(room).t).toBe(false);
+    expect(doorOpenMap(onButton).t).toBe(true);
+
+    let after = onButton;
+    const away = ["down", "right", "right", "right", "right", "right"];
+
+    for (const direction of away) {
+      after = movePlayer(after, direction);
+    }
+
+    expect(doorOpenMap(after).t).toBe(false);
+  });
+
+  it("цветная кнопка открывает дверь своего цвета", () => {
+    const room = createRoom([
+      "#########",
+      "#P.u.d.X#",
+      "#########"
+    ]);
+    const onButton = walk(room, ["right", "right"]);
+
+    expect(doorOpenMap(onButton).d).toBe(true);
+    expect(doorOpenMap(onButton).e).toBe(false);
+  });
+
+  it("несколько пар телепортов работают независимо", () => {
+    const room = createRoom([
+      "#############",
+      "#P1..2.3..4X#",
+      "#############"
+    ]);
+    const first = movePlayer(room, "right");
+    const second = movePlayer(first, "right");
+    const third = movePlayer(second, "right");
+
+    expect(first.player).toEqual({ x: 5, y: 1 });
+    expect(second.player).toEqual({ x: 6, y: 1 });
+    expect(third.player).toEqual({ x: 10, y: 1 });
+  });
+
+  it("ящик проходит через телепорт, а игрок остаётся на месте", () => {
+    const room = createRoom([
+      "#########",
+      "#PB1..2X#",
+      "#########"
+    ]);
+    const pushed = movePlayer(room, "right");
+
+    expect(pushed.boxes).toEqual([{ x: 6, y: 1 }]);
+    expect(pushed.player).toEqual({ x: 2, y: 1 });
   });
 });

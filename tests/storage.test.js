@@ -12,11 +12,14 @@ import {
   saveRoom,
   completeCampaignRoom,
   completeChallengeRoom,
+  completeWorkshopRoom,
   getCampaignProgress,
   getChallengeProgress,
+  getWorkshopProgress,
   isCampaignRoomUnlocked,
   resetCampaignProgress,
-  resetChallengeProgress
+  resetChallengeProgress,
+  resetWorkshopProgress
 } from "../src/core/storage.js";
 
 const originalLocalStorage = globalThis.localStorage;
@@ -70,12 +73,18 @@ describe("хранилище комнат", () => {
 
     const first = saveRoom({
       name: "Первая",
+      pack: "Класс",
+      musicSeed: 42,
+      musicMood: "bright",
       rows: createEmptyRoom(),
       fog: true,
       fogRadius: 7
     });
 
     expect(first).not.toBeNull();
+    expect(first.pack).toBe("Класс");
+    expect(first.musicSeed).toBe(42);
+    expect(first.musicMood).toBe("bright");
     expect(first.fog).toBe(true);
     expect(first.fogRadius).toBe(7);
     expect(getRooms()).toHaveLength(1);
@@ -135,6 +144,19 @@ describe("прогресс кампании", () => {
 
     expect(getCampaignProgress().completed).toEqual([]);
   });
+
+  it("хранит лучший результат комнаты", () => {
+    useStorage();
+
+    completeCampaignRoom(0, { moves: 20, time: 80, stars: 2 });
+    completeCampaignRoom(0, { moves: 18, time: 90, stars: 3 });
+
+    expect(getCampaignProgress().results[0]).toEqual({
+      moves: 18,
+      time: 80,
+      stars: 3
+    });
+  });
 });
 
 describe("прогресс испытаний", () => {
@@ -149,5 +171,21 @@ describe("прогресс испытаний", () => {
     resetChallengeProgress();
 
     expect(getChallengeProgress().completed).toEqual([]);
+  });
+});
+
+describe("прогресс мастерской", () => {
+  it("отмечает и сбрасывает пройденные комнаты", () => {
+    useStorage();
+
+    completeWorkshopRoom(2, { moves: 10, time: 30, stars: 2 });
+    completeWorkshopRoom(4);
+
+    expect(getWorkshopProgress().completed).toEqual([2, 4]);
+    expect(getWorkshopProgress().results[2].stars).toBe(2);
+
+    resetWorkshopProgress();
+
+    expect(getWorkshopProgress().completed).toEqual([]);
   });
 });

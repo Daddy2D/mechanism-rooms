@@ -1,25 +1,42 @@
 import "./styles/menu.css";
 import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { CHALLENGE_ROOMS } from "./data/challenges.js";
+import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import {
   getCampaignProgress,
   getChallengeProgress,
   getRooms,
+  getWorkshopProgress,
   isCampaignRoomUnlocked,
   resetCampaignProgress,
-  resetChallengeProgress
+  resetChallengeProgress,
+  resetWorkshopProgress
 } from "./core/storage.js";
+import { formatTime } from "./core/scoring.js";
 
 const campaignGrid = document.getElementById("campaignGrid");
 const challengeGrid = document.getElementById("challengeGrid");
-const customGrid = document.getElementById("customGrid");
+const workshopGrid = document.getElementById("workshopGrid");
+const customGroups = document.getElementById("customGroups");
 const customEmpty = document.getElementById("customEmpty");
 const progressText = document.getElementById("progressText");
 const challengeProgressText = document.getElementById("challengeProgressText");
+const workshopProgressText = document.getElementById("workshopProgressText");
 const resetButton = document.getElementById("resetProgress");
 const resetChallengesButton = document.getElementById("resetChallenges");
+const resetWorkshopButton = document.getElementById("resetWorkshop");
 
-function makeCard({ number, title, note, href, completed, locked }) {
+function starsText(result) {
+  if (!result) {
+    return "";
+  }
+
+  const stars = Math.max(0, Math.min(3, Number(result.stars) || 0));
+
+  return `${"★".repeat(stars)}${"☆".repeat(3 - stars)} · ${formatTime(result.time)}`;
+}
+
+function makeCard({ number, title, note, href, completed, locked, result }) {
   const element = document.createElement(href ? "a" : "div");
 
   element.className = `room-card${completed ? " completed" : ""}${locked ? " locked" : ""}`;
@@ -43,17 +60,34 @@ function makeCard({ number, title, note, href, completed, locked }) {
 
   info.appendChild(name);
   info.appendChild(description);
+
+  if (result && !locked) {
+    const meta = document.createElement("span");
+    meta.className = "room-meta";
+    meta.textContent = starsText(result);
+    info.appendChild(meta);
+  }
+
   element.appendChild(numberElement);
   element.appendChild(info);
 
   return element;
 }
 
+function progressSummary(progress, total) {
+  const stars = Object.values(progress.results).reduce(
+    (sum, result) => sum + (Number(result.stars) || 0),
+    0
+  );
+
+  return `${progress.completed.length} из ${total} · ★ ${stars}`;
+}
+
 function render() {
   const progress = getCampaignProgress();
   const completed = new Set(progress.completed);
 
-  progressText.textContent = `Пройдено: ${completed.size} из ${CAMPAIGN_ROOMS.length}`;
+  progressText.textContent = `Пройдено: ${progressSummary(progress, CAMPAIGN_ROOMS.length)}`;
   campaignGrid.innerHTML = "";
 
   CAMPAIGN_ROOMS.forEach((room, index) => {
@@ -67,15 +101,15 @@ function render() {
         note: room.note,
         href: unlocked ? `index.html?campaign=${index}` : null,
         completed: done,
-        locked: !unlocked
+        locked: !unlocked,
+        result: progress.results[index]
       })
     );
   });
 
   const challengeProgress = getChallengeProgress();
-  const challengeCompleted = new Set(challengeProgress.completed);
 
-  challengeProgressText.textContent = `Пройдено испытаний: ${challengeCompleted.size} из ${CHALLENGE_ROOMS.length}`;
+  challengeProgressText.textContent = `Пройдено испытаний: ${progressSummary(challengeProgress, CHALLENGE_ROOMS.length)}`;
   challengeGrid.innerHTML = "";
 
   CHALLENGE_ROOMS.forEach((room, index) => {
@@ -85,27 +119,87 @@ function render() {
         title: room.name,
         note: room.note,
         href: `index.html?challenge=${index}`,
-        completed: challengeCompleted.has(index),
-        locked: false
+        completed: challengeProgress.completed.includes(index),
+        locked: false,
+        result: challengeProgress.results[index]
+      })
+    );
+  });
+
+  const workshopProgress = getWorkshopProgress();
+
+  workshopProgressText.textContent = `Пройдено: ${progressSummary(workshopProgress, WORKSHOP_ROOMS.length)}`;
+  workshopGrid.innerHTML = "";
+
+  WORKSHOP_ROOMS.forEach((room, index) => {
+    workshopGrid.appendChild(
+      makeCard({
+        number: index + 1,
+        title: room.name,
+        note: room.note,
+        href: `index.html?workshop=${index}`,
+        completed: workshopProgress.completed.includes(index),
+        locked: false,
+        result: workshopProgress.results[index]
       })
     );
   });
 
   const rooms = getRooms();
-  customGrid.innerHTML = "";
+  customGroups.innerHTML = "";
   customEmpty.hidden = rooms.length > 0;
 
+  const groups = new Map();
+
   for (const room of rooms) {
-    customGrid.appendChild(
-      makeCard({
-        number: "▶",
-        title: room.name,
-        note: "Своя комната",
-        href: `index.html?room=${encodeURIComponent(room.id)}`,
-        completed: false,
-        locked: false
-      })
-    );
+    const key = room.pack || "";
+    const list = groups.get(key) || [];
+    list.push(room);
+    groups.set(key, list);
+  }
+
+  const sorted = [...groups.entries()].sort((a, b) => {
+    if (a[0] === b[0]) {
+      return 0;
+    }
+
+    if (!a[0]) {
+      return 1;
+    }
+
+    if (!b[0]) {
+      return -1;
+    }
+
+    return a[0].localeCompare(b[0], "ru");
+  });
+
+  for (const [pack, list] of sorted) {
+    const section = document.createElement("section");
+    section.className = "room-group";
+
+    const heading = document.createElement("h3");
+    heading.textContent = pack ? `Пак: ${pack}` : "Без пака";
+    section.appendChild(heading);
+
+    const grid = document.createElement("div");
+    grid.className = "room-grid";
+
+    for (const room of list) {
+      grid.appendChild(
+        makeCard({
+          number: "▶",
+          title: room.name,
+          note: room.pack ? `Пак: ${room.pack}` : "Своя комната",
+          href: `index.html?room=${encodeURIComponent(room.id)}`,
+          completed: false,
+          locked: false
+        })
+      );
+    }
+
+    section.appendChild(grid);
+    customGroups.appendChild(section);
   }
 }
 
@@ -124,6 +218,15 @@ resetChallengesButton.addEventListener("click", () => {
   }
 
   resetChallengeProgress();
+  render();
+});
+
+resetWorkshopButton.addEventListener("click", () => {
+  if (!confirm("Сбросить прогресс мастерской? Свои комнаты останутся.")) {
+    return;
+  }
+
+  resetWorkshopProgress();
   render();
 });
 

@@ -2,6 +2,7 @@
 // Запуск: npm run check:levels
 import { CAMPAIGN_ROOMS } from "../src/data/campaign.js";
 import { CHALLENGE_ROOMS } from "../src/data/challenges.js";
+import { WORKSHOP_ROOMS } from "../src/data/workshop.js";
 import { createRoom, solveRoom, validateRoomRows } from "../src/core/room.js";
 
 let failed = 0;
@@ -66,6 +67,7 @@ function checkGroup(title, rooms) {
 
 checkGroup("Кампания", CAMPAIGN_ROOMS);
 checkGroup("Испытания", CHALLENGE_ROOMS);
+checkGroup("Мастерская", WORKSHOP_ROOMS);
 
 if (failed > 0) {
   console.error(`\nПроблемных комнат: ${failed}`);

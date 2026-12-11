@@ -23,12 +23,18 @@ const PALETTE = [
   { id: "player", char: "P", name: "Игрок" },
   { id: "box", char: "B", name: "Ящик" },
   { id: "button", char: "b", name: "Кнопка" },
+  {
+    id: "colorButton",
+    name: "Кнопка цветная",
+    colors: { red: "u", orange: "v", green: "w" }
+  },
   { id: "door", char: "D", name: "Дверь" },
   {
     id: "colorDoor",
     name: "Дверь цветная",
     colors: { red: "d", orange: "e", green: "f" }
   },
+  { id: "timerDoor", char: "t", name: "Дверь с таймером" },
   { id: "exit", char: "X", name: "Финиш" },
   {
     id: "laser",
@@ -50,6 +56,10 @@ const PALETTE = [
   { id: "mirrorBackslash", char: "N", name: "Зеркало \\" },
   { id: "teleportOne", char: "1", name: "Телепорт 1" },
   { id: "teleportTwo", char: "2", name: "Телепорт 2" },
+  { id: "teleportThree", char: "3", name: "Телепорт 3" },
+  { id: "teleportFour", char: "4", name: "Телепорт 4" },
+  { id: "teleportFive", char: "5", name: "Телепорт 5" },
+  { id: "teleportSix", char: "6", name: "Телепорт 6" },
   { id: "bridge", char: "~", name: "Мост" },
   { id: "movingWall", char: "%", name: "Движущаяся стена" }
 ];
@@ -63,7 +73,10 @@ const heightInput = document.getElementById("roomHeight");
 const resizeBtn = document.getElementById("resizeBtn");
 const fogInput = document.getElementById("fogEnabled");
 const fogRadiusInput = document.getElementById("fogRadius");
+const musicSeedInput = document.getElementById("musicSeed");
+const musicMoodInput = document.getElementById("musicMood");
 const nameInput = document.getElementById("roomName");
+const packInput = document.getElementById("roomPack");
 const savedSelect = document.getElementById("savedRooms");
 const status = document.getElementById("status");
 const toast = document.getElementById("toast");
@@ -79,6 +92,9 @@ let selectedColor = "red";
 let selectedTile = ".";
 let fogEnabled = false;
 let fogRadius = 5;
+let musicSeed = 1;
+let musicMood = "calm";
+let roomPack = "";
 let hover = null;
 let hoverKey = "";
 let drawing = false;
@@ -173,6 +189,31 @@ function readFogInputs() {
   fogEnabled = fogInput.checked;
   fogRadius = clampFogRadius(fogRadiusInput.value, fogRadius);
   return { fog: fogEnabled, fogRadius };
+}
+
+function syncPackInput() {
+  packInput.value = roomPack;
+}
+
+function readPackInput() {
+  roomPack = packInput.value.trim().slice(0, 40);
+  return roomPack;
+}
+
+function syncMusicInputs() {
+  musicSeedInput.value = musicSeed;
+  musicMoodInput.value = musicMood;
+}
+
+function readMusicInputs() {
+  const seed = Number(musicSeedInput.value);
+  musicSeed = Number.isFinite(seed)
+    ? Math.min(9999, Math.max(1, Math.trunc(seed)))
+    : 1;
+  musicMood = ["calm", "bright", "dark"].includes(musicMoodInput.value)
+    ? musicMoodInput.value
+    : "calm";
+  return { musicSeed, musicMood };
 }
 
 function readSizeInputs() {
@@ -274,7 +315,11 @@ function paint(cell, char) {
 
   const next = rows.map(row => row.split(""));
 
-  if (char === "P" || char === "X" || char === "1" || char === "2") {
+  if (
+    char === "P" ||
+    char === "X" ||
+    (char >= "1" && char <= "6")
+  ) {
     for (const row of next) {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === char) {
@@ -365,8 +410,10 @@ function save() {
   const saved = saveRoom({
     id: roomId,
     name: nameInput.value,
+    pack: readPackInput(),
     rows,
-    ...readFogInputs()
+    ...readFogInputs(),
+    ...readMusicInputs()
   });
 
   if (!saved) {
@@ -388,11 +435,24 @@ function save() {
   return true;
 }
 
-function resetEditor(width = 12, height = 8, fog = false, radius = 5) {
+function resetEditor(
+  width = 12,
+  height = 8,
+  fog = false,
+  radius = 5,
+  pack = "",
+  seed = 1,
+  mood = "calm"
+) {
   rows = createEmptyRoom(width, height);
   roomId = null;
   fogEnabled = Boolean(fog);
   fogRadius = clampFogRadius(radius, 5);
+  roomPack = typeof pack === "string" ? pack.slice(0, 40) : "";
+  musicSeed = Number.isFinite(Number(seed))
+    ? Math.min(9999, Math.max(1, Math.trunc(Number(seed))))
+    : 1;
+  musicMood = ["calm", "bright", "dark"].includes(mood) ? mood : "calm";
   nameInput.value = "Моя комната";
   undoStack = [];
   redoStack = [];
@@ -402,6 +462,8 @@ function resetEditor(width = 12, height = 8, fog = false, radius = 5) {
   refreshRooms();
   syncSizeInputs();
   syncFogInputs();
+  syncPackInput();
+  syncMusicInputs();
   draw();
 }
 
@@ -412,8 +474,18 @@ function newRoom() {
 
   const { width, height } = readSizeInputs();
   const fog = readFogInputs();
+  const pack = readPackInput();
+  const music = readMusicInputs();
 
-  resetEditor(width, height, fog.fog, fog.fogRadius);
+  resetEditor(
+    width,
+    height,
+    fog.fog,
+    fog.fogRadius,
+    pack,
+    music.musicSeed,
+    music.musicMood
+  );
 }
 
 function loadSelected() {
@@ -436,6 +508,13 @@ function loadSelected() {
   rows = room.rows.slice();
   roomId = room.id;
   nameInput.value = room.name;
+  roomPack = room.pack || "";
+  musicSeed = Number.isFinite(Number(room.musicSeed))
+    ? Math.min(9999, Math.max(1, Math.trunc(Number(room.musicSeed))))
+    : 1;
+  musicMood = ["calm", "bright", "dark"].includes(room.musicMood)
+    ? room.musicMood
+    : "calm";
   fogEnabled = Boolean(room.fog);
   fogRadius = clampFogRadius(room.fogRadius, 5);
   undoStack = [];
@@ -443,6 +522,8 @@ function loadSelected() {
   setDirty(false);
   syncSizeInputs();
   syncFogInputs();
+  syncPackInput();
+  syncMusicInputs();
   draw();
 }
 
@@ -454,9 +535,19 @@ function removeSelected() {
   const width = rows[0].length;
   const height = rows.length;
   const fog = readFogInputs();
+  const pack = readPackInput();
+  const music = readMusicInputs();
 
   deleteRoom(roomId);
-  resetEditor(width, height, fog.fog, fog.fogRadius);
+  resetEditor(
+    width,
+    height,
+    fog.fog,
+    fog.fogRadius,
+    pack,
+    music.musicSeed,
+    music.musicMood
+  );
   showToast("Комната удалена.", "success");
 }
 
@@ -486,8 +577,10 @@ function exportRoom() {
   const data = {
     version: 1,
     name: nameInput.value.trim() || "Моя комната",
+    pack: readPackInput(),
     rows,
     ...readFogInputs(),
+    ...readMusicInputs(),
     updatedAt: Date.now()
   };
 
@@ -557,6 +650,13 @@ function importRoom(file) {
 
       rows = data.rows.map(row => String(row));
       roomId = null;
+      roomPack = typeof data.pack === "string" ? data.pack.slice(0, 40) : "";
+      musicSeed = Number.isFinite(Number(data.musicSeed))
+        ? Math.min(9999, Math.max(1, Math.trunc(Number(data.musicSeed))))
+        : 1;
+      musicMood = ["calm", "bright", "dark"].includes(data.musicMood)
+        ? data.musicMood
+        : "calm";
       fogEnabled = Boolean(data.fog);
       fogRadius = clampFogRadius(data.fogRadius, 5);
       nameInput.value =
@@ -569,6 +669,8 @@ function importRoom(file) {
       refreshRooms();
       syncSizeInputs();
       syncFogInputs();
+      syncPackInput();
+      syncMusicInputs();
       draw();
       showToast("Комната загружена. Не забудь сохранить.", "success");
     } catch (error) {
@@ -680,6 +782,9 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener("contextmenu", event => event.preventDefault());
 
 nameInput.addEventListener("input", () => setDirty(true));
+packInput.addEventListener("input", () => setDirty(true));
+musicSeedInput.addEventListener("input", () => setDirty(true));
+musicMoodInput.addEventListener("change", () => setDirty(true));
 fogInput.addEventListener("change", () => {
   readFogInputs();
   setDirty(true);
@@ -764,4 +869,6 @@ colorSelect.value = selectedColor;
 nameInput.value = "Моя комната";
 syncSizeInputs();
 syncFogInputs();
+syncPackInput();
+syncMusicInputs();
 draw();

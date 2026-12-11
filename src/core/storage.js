@@ -5,11 +5,13 @@
 // { version: 1, id, name, rows, updatedAt }.
 
 import { validateRoomRows } from "./room.js";
+import { mergeResult } from "./scoring.js";
 
 const STORAGE_KEY = "mechanismRooms.rooms.v1";
 // Кампания переделана, старый прогресс v1 к ней не относится.
 const CAMPAIGN_KEY = "mechanismRooms.campaign.v2";
 const CHALLENGE_KEY = "mechanismRooms.challenges.v1";
+const WORKSHOP_KEY = "mechanismRooms.workshop.v1";
 const MAX_NAME = 40;
 
 function readAll() {
@@ -66,11 +68,24 @@ export function sanitizeRoomRecord(raw) {
     typeof raw.name === "string" && raw.name.trim()
       ? raw.name.trim().slice(0, MAX_NAME)
       : "Моя комната";
+  const pack =
+    typeof raw.pack === "string" && raw.pack.trim()
+      ? raw.pack.trim().slice(0, MAX_NAME)
+      : "";
+  const musicSeed = Number.isFinite(Number(raw.musicSeed))
+    ? Math.min(9999, Math.max(1, Math.trunc(Number(raw.musicSeed))))
+    : 1;
+  const musicMood = ["calm", "bright", "dark"].includes(raw.musicMood)
+    ? raw.musicMood
+    : "calm";
 
   return {
     version: 1,
     id: typeof raw.id === "string" && raw.id ? raw.id : makeId(),
     name,
+    pack,
+    musicSeed,
+    musicMood,
     rows,
     fog: Boolean(raw.fog),
     fogRadius: Number.isFinite(Number(raw.fogRadius))
@@ -130,14 +145,19 @@ function readProgress(key) {
           .map(Number)
           .filter(index => Number.isInteger(index) && index >= 0)
       : [];
+    const results =
+      raw.results && typeof raw.results === "object" ? raw.results : {};
 
-    return { completed: [...new Set(completed)].sort((a, b) => a - b) };
+    return {
+      completed: [...new Set(completed)].sort((a, b) => a - b),
+      results
+    };
   } catch {
-    return { completed: [] };
+    return { completed: [], results: {} };
   }
 }
 
-function addCompleted(key, index) {
+function addCompleted(key, index, result = null) {
   const progress = readProgress(key);
 
   if (!progress.completed.includes(index)) {
@@ -145,8 +165,18 @@ function addCompleted(key, index) {
     progress.completed.sort((a, b) => a - b);
   }
 
+  if (result) {
+    progress.results[index] = mergeResult(progress.results[index], result);
+  }
+
   try {
-    localStorage.setItem(key, JSON.stringify(progress));
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        completed: progress.completed,
+        results: progress.results
+      })
+    );
     return true;
   } catch (error) {
     console.warn("Не удалось сохранить прогресс:", error);
@@ -167,8 +197,8 @@ export function getCampaignProgress() {
   return readProgress(CAMPAIGN_KEY);
 }
 
-export function completeCampaignRoom(index) {
-  return addCompleted(CAMPAIGN_KEY, index);
+export function completeCampaignRoom(index, result = null) {
+  return addCompleted(CAMPAIGN_KEY, index, result);
 }
 
 export function resetCampaignProgress() {
@@ -183,10 +213,22 @@ export function getChallengeProgress() {
   return readProgress(CHALLENGE_KEY);
 }
 
-export function completeChallengeRoom(index) {
-  return addCompleted(CHALLENGE_KEY, index);
+export function completeChallengeRoom(index, result = null) {
+  return addCompleted(CHALLENGE_KEY, index, result);
 }
 
 export function resetChallengeProgress() {
   return removeProgress(CHALLENGE_KEY);
+}
+
+export function getWorkshopProgress() {
+  return readProgress(WORKSHOP_KEY);
+}
+
+export function completeWorkshopRoom(index, result = null) {
+  return addCompleted(WORKSHOP_KEY, index, result);
+}
+
+export function resetWorkshopProgress() {
+  return removeProgress(WORKSHOP_KEY);
 }

@@ -4,6 +4,7 @@ import {
   RECEIVER_COLORS,
   DOOR_COLORS,
   FILTER_COLORS,
+  BUTTON_COLORS,
   PRISM,
   beamPath,
   buttonState,
@@ -80,8 +81,22 @@ export function drawRoom(ctx, state) {
         drawDoor(ctx, px, py, doors[tile], DOOR_COLORS[tile]);
       }
 
+      if (tile === "t") {
+        drawTimerDoor(ctx, px, py, doors.t, state.timer);
+      }
+
       if (tile === "b") {
         drawButton(ctx, px, py, isPressed(state, x, y));
+      }
+
+      if (BUTTON_COLORS[tile]) {
+        drawButton(
+          ctx,
+          px,
+          py,
+          isPressed(state, x, y),
+          colorFor(BUTTON_COLORS[tile])
+        );
       }
 
       if (tile === "X") {
@@ -334,7 +349,10 @@ function isPressed(state, x, y) {
 }
 
 function drawTeleport(ctx, px, py, tile) {
-  const color = tile === "1" ? colors.accent : colors.success;
+  const pair = Math.ceil(Number(tile) / 2);
+  const color = [colors.accent, colors.success, colors.danger][
+    (pair - 1) % 3
+  ];
 
   ctx.strokeStyle = color;
   ctx.lineWidth = 4;
@@ -407,12 +425,22 @@ function drawDoor(ctx, px, py, open, color) {
   ctx.fill();
 }
 
-function drawButton(ctx, px, py, pressed) {
+function drawTimerDoor(ctx, px, py, open, timer) {
+  drawDoor(ctx, px, py, open, "orange");
+
+  ctx.fillStyle = colors.surface;
+  ctx.font = `700 ${Math.round(TILE * 0.3)}px ${getComputedStyle(document.documentElement).getPropertyValue("--font-display") || "sans-serif"}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(timer || 0), px + TILE / 2, py + TILE / 2 + 1);
+}
+
+function drawButton(ctx, px, py, pressed, color = colors.accent) {
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, TILE * 0.24, 0, Math.PI * 2);
-  ctx.fillStyle = pressed ? colors.success : colors.warm;
+  ctx.fillStyle = pressed ? colors.success : color;
   ctx.fill();
-  ctx.strokeStyle = pressed ? colors.success : colors.accent;
+  ctx.strokeStyle = pressed ? colors.success : color;
   ctx.lineWidth = 3;
   ctx.stroke();
 }
