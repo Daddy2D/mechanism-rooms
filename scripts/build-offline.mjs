@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
+import { syncOffline } from "./sync-offline.mjs";
 
 const OUT_DIR = "dist-offline";
 const TOKENS_CSS = "docs/design/tokens.css";
@@ -117,6 +118,7 @@ async function main() {
 
   console.log(`Готово: ${OUT_DIR}`);
   console.log(report.join("\n"));
+  syncOffline(OUT_DIR);
 }
 
 main().catch(error => {

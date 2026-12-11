@@ -19,6 +19,11 @@ npm run build:offline
 
 `dist-offline/menu.html` открывается двойным щелчком, без сервера. Рядом лежат `index.html` и `editor.html`.
 
+После сборки папка `dist-offline` автоматически копируется на Яндекс.Диск:
+`E:\Yandex.Disk\Совместная работа\Агентская движуха\RoomPlatformer\dist-offline`.
+Скопировать уже готовую сборку вручную: `npm run sync:offline`.
+Базовую папку можно переопределить переменной `MECHANISM_ROOMS_OFFLINE_DEST`, а пропустить копирование — `MECHANISM_ROOMS_SKIP_SYNC=1`.
+
 ## Управление
 
 - стрелки или `WASD` — шаг;

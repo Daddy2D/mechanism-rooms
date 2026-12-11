@@ -62,6 +62,7 @@ tests/                тесты правил, хранилища и кампа�
 - Дизайн брать из `docs/design/`: цвета, радиусы и шрифты только через `var(--*)`.
 - Комментарии и интерфейс по-русски, имена в коде по-английски.
 - Перед коммитом: `npm run lint`, `npm test`, `npm run check:levels`, `npm run build`, `npm run build:offline`.
+- `build:offline` копирует `dist-offline` на Яндекс.Диск в `RoomPlatformer\dist-offline`; вручную — `npm run sync:offline`.
 - Коммиты: `тип: что сделал`. Пушить в конце сессии.
 
 ## Запрещено
