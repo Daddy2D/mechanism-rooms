@@ -2,6 +2,7 @@
 // Запуск: npm run check:levels
 import { CAMPAIGN_ROOMS } from "../src/data/campaign.js";
 import { CHALLENGE_ROOMS } from "../src/data/challenges.js";
+import { GUARDS_ROOMS } from "../src/data/guards.js";
 import { WORKSHOP_ROOMS } from "../src/data/workshop.js";
 import { createRoom, solveRoom, validateRoomRows } from "../src/core/room.js";
 
@@ -16,7 +17,9 @@ function checkGroup(title, rooms) {
     let result = { solvable: false, moves: null, states: 0 };
 
     if (check.errors.length === 0) {
-      result = solveRoom(createRoom(room.rows));
+      result = solveRoom(
+        createRoom(room.rows, { enemyDirs: room.enemyDirs })
+      );
     }
 
     const bad =
@@ -54,7 +57,11 @@ function checkGroup(title, rooms) {
 
         const rows = room.rows.map(row => row.split(""));
         rows[y][x] = "#";
-        const blocked = solveRoom(createRoom(rows.map(row => row.join(""))));
+        const blocked = solveRoom(
+          createRoom(rows.map(row => row.join("")), {
+            enemyDirs: room.enemyDirs
+          })
+        );
 
         if (blocked.solvable) {
           failed += 1;
@@ -68,6 +75,7 @@ function checkGroup(title, rooms) {
 checkGroup("Кампания", CAMPAIGN_ROOMS);
 checkGroup("Испытания", CHALLENGE_ROOMS);
 checkGroup("Мастерская", WORKSHOP_ROOMS);
+checkGroup("Стражи", GUARDS_ROOMS);
 
 if (failed > 0) {
   console.error(`\nПроблемных комнат: ${failed}`);

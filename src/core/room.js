@@ -388,6 +388,7 @@ export function validateRoomRows(rows) {
     const hasPrism = rowsText.includes(PRISM);
     const hasFilter = /[rog]/.test(rowsText);
     const hasColorButton = /[uvw]/.test(rowsText);
+    const hasEnemy = parsed.enemies.length > 0;
 
     if (hasDoor && !hasButton && !hasReceiver) {
       warnings.push("Есть дверь, но нет кнопки или приёмника: дверь не откроется.");
@@ -405,11 +406,11 @@ export function validateRoomRows(rows) {
       warnings.push("Есть мост или движущаяся стена, но нет кнопки.");
     }
 
-    if (parsed.boxes.length > 0 && !hasButton && !hasColorButton) {
+    if (parsed.boxes.length > 0 && !hasButton && !hasColorButton && !hasEnemy) {
       warnings.push("Есть ящик, но нет кнопки.");
     }
 
-    if (hasLaser && !hasReceiver) {
+    if (hasLaser && !hasReceiver && !hasEnemy) {
       warnings.push("Есть лазер, но нет приёмника.");
     }
 

@@ -13,12 +13,14 @@ import {
 import {
   completeCampaignRoom,
   completeChallengeRoom,
+  completeGuardsRoom,
   completeWorkshopRoom,
   getRoom,
   isCampaignRoomUnlocked
 } from "./core/storage.js";
 import { CAMPAIGN_ROOMS } from "./data/campaign.js";
 import { CHALLENGE_ROOMS } from "./data/challenges.js";
+import { GUARDS_ROOMS } from "./data/guards.js";
 import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import { drawRoom } from "./core/render.js";
 import { formatTime, starsFor } from "./core/scoring.js";
@@ -49,11 +51,14 @@ let source = "demo";
 let campaignIndex = null;
 let challengeIndex = null;
 let workshopIndex = null;
+let guardsIndex = null;
 let savedRoom;
 let recorded = false;
 let history = [];
 let startedAt = Date.now();
 let finalResult = null;
+let notice = "";
+let noticeTimer = null;
 
 if (params.has("campaign")) {
   campaignIndex = Number(params.get("campaign"));
@@ -98,6 +103,20 @@ if (params.has("campaign")) {
 
   source = "workshop";
   savedRoom = WORKSHOP_ROOMS[workshopIndex];
+} else if (params.has("guards")) {
+  guardsIndex = Number(params.get("guards"));
+
+  if (
+    !Number.isInteger(guardsIndex) ||
+    guardsIndex < 0 ||
+    guardsIndex >= GUARDS_ROOMS.length
+  ) {
+    window.location.replace("menu.html");
+    throw new Error("Комната стражей недоступна.");
+  }
+
+  source = "guards";
+  savedRoom = GUARDS_ROOMS[guardsIndex];
 } else if (params.has("room")) {
   source = "custom";
   savedRoom = getRoom(params.get("room"));
@@ -127,14 +146,15 @@ const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
 const defaultTheme =
   source === "challenge"
     ? "winter"
-    : source === "workshop"
+    : source === "workshop" || source === "guards"
       ? "fortress"
       : "classic";
 let room = createRoom(initialRows, {
   randomLasers: true,
   fog: Boolean(savedRoom && savedRoom.fog),
   fogRadius: savedRoom ? savedRoom.fogRadius : 5,
-  theme: (savedRoom && savedRoom.theme) || defaultTheme
+  theme: (savedRoom && savedRoom.theme) || defaultTheme,
+  enemyDirs: savedRoom && savedRoom.enemyDirs
 });
 
 if (savedRoom) {
@@ -145,7 +165,9 @@ if (savedRoom) {
         ? `Испытание ${challengeIndex + 1}. `
         : source === "workshop"
           ? `Мастерская ${workshopIndex + 1}. `
-          : "";
+          : source === "guards"
+            ? `Стражи ${guardsIndex + 1}. `
+            : "";
   roomName.textContent = `${prefix}${savedRoom.name}`;
   document.title = `${savedRoom.name} — Комнаты`;
 }
@@ -260,6 +282,9 @@ function render() {
       } else if (source === "workshop") {
         completeWorkshopRoom(workshopIndex, finalResult);
         recorded = true;
+      } else if (source === "guards") {
+        completeGuardsRoom(guardsIndex, finalResult);
+        recorded = true;
       }
     }
 
@@ -278,6 +303,12 @@ function render() {
     ) {
       nextLink.textContent = "Следующая комната";
       nextLink.href = `index.html?workshop=${workshopIndex + 1}`;
+    } else if (
+      source === "guards" &&
+      guardsIndex + 1 < GUARDS_ROOMS.length
+    ) {
+      nextLink.textContent = "Следующая комната";
+      nextLink.href = `index.html?guards=${guardsIndex + 1}`;
     } else if (customRoomId) {
       nextLink.textContent = "Вернуться в редактор";
       nextLink.href = editorReturnUrl;
@@ -304,7 +335,10 @@ function render() {
           : "E — повернуть лазер."
         : "E — включить лазер.";
     } else if (!hasDoor) {
-      status.textContent = "Дойди до финиша.";
+      status.textContent =
+        room.enemies.length > 0
+          ? "Дойди до финиша. Стражи ходят после тебя."
+          : "Дойди до финиша.";
     } else {
       status.textContent = doorsOpen
         ? "Двери открыты. Иди к финишу."
@@ -313,10 +347,30 @@ function render() {
 
     status.className = "status";
   }
+
+  if (notice) {
+    status.textContent = notice;
+    status.className = "status error";
+  }
+}
+
+function showNotice(text) {
+  notice = text;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => {
+    notice = "";
+    render();
+  }, 2600);
+  render();
 }
 
 function apply(next) {
   if (next === room) {
+    return;
+  }
+
+  if (next.caught) {
+    showNotice("Тебя заметили — ход отменён.");
     return;
   }
 
@@ -335,6 +389,8 @@ function reset() {
   history = [];
   recorded = false;
   finalResult = null;
+  notice = "";
+  clearTimeout(noticeTimer);
   startedAt = Date.now();
   render();
 }

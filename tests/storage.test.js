@@ -12,13 +12,16 @@ import {
   saveRoom,
   completeCampaignRoom,
   completeChallengeRoom,
+  completeGuardsRoom,
   completeWorkshopRoom,
   getCampaignProgress,
   getChallengeProgress,
+  getGuardsProgress,
   getWorkshopProgress,
   isCampaignRoomUnlocked,
   resetCampaignProgress,
   resetChallengeProgress,
+  resetGuardsProgress,
   resetWorkshopProgress
 } from "../src/core/storage.js";
 
@@ -203,5 +206,21 @@ describe("прогресс мастерской", () => {
     resetWorkshopProgress();
 
     expect(getWorkshopProgress().completed).toEqual([]);
+  });
+});
+
+describe("прогресс стражей", () => {
+  it("отмечает и сбрасывает пройденные комнаты", () => {
+    useStorage();
+
+    completeGuardsRoom(2, { moves: 10, time: 30, stars: 2 });
+    completeGuardsRoom(4);
+
+    expect(getGuardsProgress().completed).toEqual([2, 4]);
+    expect(getGuardsProgress().results[2].stars).toBe(2);
+
+    resetGuardsProgress();
+
+    expect(getGuardsProgress().completed).toEqual([]);
   });
 });
