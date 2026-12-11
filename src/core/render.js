@@ -54,14 +54,6 @@ export function drawRoom(ctx, state, time = 0) {
   const beam = beamPath(state);
   const visible = state.fog ? computeVisibility(state) : null;
 
-  if (visible) {
-    state.explored = state.explored || new Set();
-
-    for (const key of visible) {
-      state.explored.add(key);
-    }
-  }
-
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
       const tile = tileAt(state, x, y);
@@ -316,6 +308,7 @@ function drawSnow(ctx, state, time) {
 function drawFog(ctx, state, visible) {
   ctx.save();
   ctx.fillStyle = colors.fg;
+  ctx.globalAlpha = 1;
 
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
@@ -325,7 +318,6 @@ function drawFog(ctx, state, visible) {
         continue;
       }
 
-      ctx.globalAlpha = state.explored && state.explored.has(key) ? 0.62 : 0.94;
       ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
     }
   }

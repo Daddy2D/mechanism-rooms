@@ -209,7 +209,6 @@ export function createRoom(rows, options = {}) {
     fog: Boolean(options.fog),
     fogRadius,
     theme: options.theme || "classic",
-    explored: new Set(),
     timer: 0,
     moves: 0,
     solved: false
