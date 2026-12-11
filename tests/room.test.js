@@ -789,6 +789,7 @@ describe("враги", () => {
     const next = movePlayer(room, "right");
 
     expect(next.caught).toBe(true);
+    expect(next.caughtBy).toBe("enemy");
     expect(room.player).toEqual({ x: 1, y: 1 });
   });
 
@@ -903,6 +904,7 @@ describe("эхо", () => {
     const next = movePlayer(room, "right");
 
     expect(next.caught).toBe(true);
+    expect(next.caughtBy).toBe("echo");
   });
 
   it("эхо ловит игрока, если шагает в него", () => {
@@ -919,6 +921,7 @@ describe("эхо", () => {
     const next = movePlayer(withMove, "down");
 
     expect(next.caught).toBe(true);
+    expect(next.caughtBy).toBe("echo");
   });
 
   it("эхо держит кнопку", () => {

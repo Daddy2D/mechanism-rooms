@@ -803,7 +803,12 @@ function tick(state, next, action = null) {
     ...withEcho,
     timer,
     enemies: advanced.enemies,
-    caught: echoResult.caught || advanced.caught || undefined
+    caught: echoResult.caught || advanced.caught || undefined,
+    caughtBy: echoResult.caught
+      ? "echo"
+      : advanced.caught
+        ? "enemy"
+        : undefined
   };
 }
 
@@ -1252,11 +1257,11 @@ export function move(state, dx, dy) {
   }
 
   if (enemyAt(state, targetX, targetY)) {
-    return { ...state, caught: true };
+    return { ...state, caught: true, caughtBy: "enemy" };
   }
 
   if (echoAt(state, targetX, targetY)) {
-    return { ...state, caught: true };
+    return { ...state, caught: true, caughtBy: "echo" };
   }
 
   const box = boxAt(state, targetX, targetY);
@@ -1330,11 +1335,11 @@ export function move(state, dx, dy) {
       }
 
       if (enemyAt({ ...state, enemies }, pair.x, pair.y)) {
-        return { ...state, caught: true };
+        return { ...state, caught: true, caughtBy: "enemy" };
       }
 
       if (echoAt(state, pair.x, pair.y)) {
-        return { ...state, caught: true };
+        return { ...state, caught: true, caughtBy: "echo" };
       }
 
       playerX = pair.x;

@@ -408,7 +408,11 @@ function apply(next) {
   }
 
   if (next.caught) {
-    showNotice("Тебя заметили — ход отменён.");
+    showNotice(
+      next.caughtBy === "echo"
+        ? "Эхо тебя поймало — ход отменён."
+        : "Тебя заметили — ход отменён."
+    );
     return;
   }
 
