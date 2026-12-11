@@ -297,9 +297,23 @@ export function validateRoomRows(rows) {
   return { errors, warnings };
 }
 
-export function createEmptyRoom() {
-  const width = 12;
-  const height = 8;
+export const MIN_ROOM_SIZE = 5;
+export const MAX_ROOM_SIZE = 30;
+
+function clampSize(value, fallback) {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return fallback;
+  }
+
+  return Math.min(MAX_ROOM_SIZE, Math.max(MIN_ROOM_SIZE, Math.trunc(number)));
+}
+
+export function createEmptyRoom(width = 12, height = 8) {
+  width = clampSize(width, 12);
+  height = clampSize(height, 8);
+
   const rows = [];
 
   for (let y = 0; y < height; y++) {
@@ -323,6 +337,76 @@ export function createEmptyRoom() {
   }
 
   return rows;
+}
+
+function placeUnique(grid, char, preferredX, preferredY) {
+  if (grid.some(row => row.includes(char))) {
+    return;
+  }
+
+  const height = grid.length;
+  const width = grid[0].length;
+  const candidates = [[preferredX, preferredY]];
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      candidates.push([x, y]);
+    }
+  }
+
+  for (const [x, y] of candidates) {
+    if (x > 0 && y > 0 && x < width - 1 && y < height - 1 && grid[y][x] === ".") {
+      grid[y][x] = char;
+      return;
+    }
+  }
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      if (grid[y][x] !== "P" && grid[y][x] !== "X") {
+        grid[y][x] = char;
+        return;
+      }
+    }
+  }
+}
+
+export function resizeRoomRows(rows, width, height) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error("Комната пустая.");
+  }
+
+  const oldWidth = rows[0].length;
+  const oldHeight = rows.length;
+  const nextWidth = clampSize(width, oldWidth);
+  const nextHeight = clampSize(height, oldHeight);
+  const grid = [];
+
+  for (let y = 0; y < nextHeight; y++) {
+    const line = [];
+
+    for (let x = 0; x < nextWidth; x++) {
+      const border =
+        x === 0 || y === 0 || x === nextWidth - 1 || y === nextHeight - 1;
+      const insideOld =
+        x > 0 && y > 0 && x < oldWidth - 1 && y < oldHeight - 1;
+
+      if (border) {
+        line.push("#");
+      } else if (insideOld) {
+        line.push(rows[y][x]);
+      } else {
+        line.push(".");
+      }
+    }
+
+    grid.push(line);
+  }
+
+  placeUnique(grid, "P", 1, 1);
+  placeUnique(grid, "X", nextWidth - 2, nextHeight - 2);
+
+  return grid.map(row => row.join(""));
 }
 
 export function tileAt(state, x, y) {

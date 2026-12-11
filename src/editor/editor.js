@@ -1,7 +1,10 @@
 import {
   TILE,
+  MAX_ROOM_SIZE,
+  MIN_ROOM_SIZE,
   createEmptyRoom,
   createRoom,
+  resizeRoomRows,
   solveRoom,
   validateRoomRows
 } from "../core/room.js";
@@ -49,6 +52,9 @@ const canvas = document.getElementById("editorCanvas");
 const ctx = canvas.getContext("2d");
 const palette = document.getElementById("palette");
 const colorSelect = document.getElementById("tileColor");
+const widthInput = document.getElementById("roomWidth");
+const heightInput = document.getElementById("roomHeight");
+const resizeBtn = document.getElementById("resizeBtn");
 const nameInput = document.getElementById("roomName");
 const savedSelect = document.getElementById("savedRooms");
 const status = document.getElementById("status");
@@ -123,6 +129,64 @@ function setDirty(value) {
   document.title = `${dirty ? "• " : ""}Редактор комнат — Комнаты`;
 }
 
+function clampSize(value, fallback) {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return fallback;
+  }
+
+  return Math.min(MAX_ROOM_SIZE, Math.max(MIN_ROOM_SIZE, Math.trunc(number)));
+}
+
+function syncSizeInputs() {
+  widthInput.value = rows[0].length;
+  heightInput.value = rows.length;
+}
+
+function readSizeInputs() {
+  return {
+    width: clampSize(widthInput.value, rows[0].length),
+    height: clampSize(heightInput.value, rows.length)
+  };
+}
+
+function resizeRoom() {
+  const { width, height } = readSizeInputs();
+  const currentWidth = rows[0].length;
+  const currentHeight = rows.length;
+
+  if (width === currentWidth && height === currentHeight) {
+    syncSizeInputs();
+    return;
+  }
+
+  if (
+    (width < currentWidth || height < currentHeight) &&
+    !confirm("Уменьшить комнату? Клетки за новыми границами будут потеряны.")
+  ) {
+    syncSizeInputs();
+    return;
+  }
+
+  let nextRows;
+
+  try {
+    nextRows = resizeRoomRows(rows, width, height);
+  } catch (error) {
+    showToast(error.message, "error");
+    syncSizeInputs();
+    return;
+  }
+
+  snapshot();
+  rows = nextRows;
+  setDirty(true);
+  syncSizeInputs();
+  draw();
+  showToast(`Размер комнаты: ${rows[0].length}×${rows.length}.`, "success");
+}
+
 function snapshot() {
   undoStack.push(rows.slice());
 
@@ -142,6 +206,7 @@ function undo() {
   redoStack.push(rows.slice());
   rows = undoStack.pop();
   setDirty(true);
+  syncSizeInputs();
   draw();
 }
 
@@ -153,6 +218,7 @@ function redo() {
   undoStack.push(rows.slice());
   rows = redoStack.pop();
   setDirty(true);
+  syncSizeInputs();
   draw();
 }
 
@@ -290,8 +356,8 @@ function save() {
   return true;
 }
 
-function resetEditor() {
-  rows = createEmptyRoom();
+function resetEditor(width = 12, height = 8) {
+  rows = createEmptyRoom(width, height);
   roomId = null;
   nameInput.value = "Моя комната";
   undoStack = [];
@@ -300,6 +366,7 @@ function resetEditor() {
   hoverKey = "";
   setDirty(false);
   refreshRooms();
+  syncSizeInputs();
   draw();
 }
 
@@ -308,7 +375,9 @@ function newRoom() {
     return;
   }
 
-  resetEditor();
+  const { width, height } = readSizeInputs();
+
+  resetEditor(width, height);
 }
 
 function loadSelected() {
@@ -334,6 +403,7 @@ function loadSelected() {
   undoStack = [];
   redoStack = [];
   setDirty(false);
+  syncSizeInputs();
   draw();
 }
 
@@ -342,8 +412,11 @@ function removeSelected() {
     return;
   }
 
+  const width = rows[0].length;
+  const height = rows.length;
+
   deleteRoom(roomId);
-  resetEditor();
+  resetEditor(width, height);
   showToast("Комната удалена.", "success");
 }
 
@@ -451,6 +524,7 @@ function importRoom(file) {
       redoStack = [];
       setDirty(true);
       refreshRooms();
+      syncSizeInputs();
       draw();
       showToast("Комната загружена. Не забудь сохранить.", "success");
     } catch (error) {
@@ -576,6 +650,7 @@ colorSelect.addEventListener("change", () => {
 });
 
 document.getElementById("newBtn").addEventListener("click", newRoom);
+resizeBtn.addEventListener("click", resizeRoom);
 document.getElementById("saveBtn").addEventListener("click", save);
 document.getElementById("testBtn").addEventListener("click", testRoom);
 document.getElementById("solveBtn").addEventListener("click", checkSolution);
@@ -634,4 +709,5 @@ buildPalette();
 refreshRooms();
 colorSelect.value = selectedColor;
 nameInput.value = "Моя комната";
+syncSizeInputs();
 draw();

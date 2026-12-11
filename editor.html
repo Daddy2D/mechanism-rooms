@@ -26,6 +26,15 @@
           <span>Название</span>
           <input id="roomName" type="text" maxlength="40" placeholder="Моя комната">
         </label>
+        <div class="field">
+          <span>Размер</span>
+          <div class="size-row">
+            <input id="roomWidth" type="number" min="5" max="30" step="1" value="12" aria-label="Ширина комнаты">
+            <span>×</span>
+            <input id="roomHeight" type="number" min="5" max="30" step="1" value="8" aria-label="Высота комнаты">
+            <button id="resizeBtn" type="button">Применить</button>
+          </div>
+        </div>
         <label class="field">
           <span>Сохранённые</span>
           <select id="savedRooms" aria-label="Сохранённые комнаты"></select>
@@ -68,6 +77,7 @@
       <section class="card help">
         <h2>Подсказки</h2>
         <p><b>P</b> — старт, <b>X</b> — финиш. Без них комната не сохранится.</p>
+        <p>Размер комнаты меняется в блоке «Комната»: ширина и высота от 5 до 30.</p>
         <p><b>B</b> — ящик, <b>b</b> — кнопка. Кнопку держит игрок или ящик; для двери, моста и стены должны быть нажаты <b>все</b> кнопки.</p>
         <p><b>Лазер</b>, <b>Приёмник</b> и <b>Дверь цветная</b> берут цвет из списка. Красный, оранжевый, зелёный.</p>
         <p><b>D</b> — обычная дверь. Цветная дверь открывается только приёмниками своего цвета, и все такие приёмники должны быть включены.</p>
