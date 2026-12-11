@@ -1156,4 +1156,13 @@ describe("охотник", () => {
 
     expect(result.solvable).toBe(true);
   });
+
+  it("не разрешает туман с охотником", () => {
+    const result = validateRoomRows(
+      ["#######", "#P.H.X#", "#######"],
+      { fog: true }
+    );
+
+    expect(result.errors.join(" ")).toContain("Туман и охотник");
+  });
 });

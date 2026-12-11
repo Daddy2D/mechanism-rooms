@@ -560,6 +560,12 @@ export function validateRoomRows(rows, options = {}) {
       );
     }
 
+    if (options.fog && parsed.enemies.some(enemy => enemy.type === "hunter")) {
+      errors.push(
+        "Туман и охотник несовместимы: охотника не видно. Убери туман или охотника."
+      );
+    }
+
     if (options.fog && parsed.echo) {
       errors.push(
         "Туман и эхо несовместимы: эха не видно. Убери туман или эхо."
