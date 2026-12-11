@@ -102,10 +102,17 @@ if (params.has("campaign")) {
 }
 
 const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
+const defaultTheme =
+  source === "challenge"
+    ? "winter"
+    : source === "workshop"
+      ? "fortress"
+      : "classic";
 let room = createRoom(initialRows, {
   randomLasers: true,
   fog: Boolean(savedRoom && savedRoom.fog),
-  fogRadius: savedRoom ? savedRoom.fogRadius : 5
+  fogRadius: savedRoom ? savedRoom.fogRadius : 5,
+  theme: (savedRoom && savedRoom.theme) || defaultTheme
 });
 
 if (savedRoom) {

@@ -1,5 +1,7 @@
 import { TILE } from "../core/room.js";
+import { getTheme } from "../core/themes.js";
 
+let baseColors = null;
 let colors = null;
 
 function readColors() {
@@ -19,8 +21,10 @@ function readColors() {
   };
 }
 
-export function drawEditor(ctx, rows, hover) {
-  colors = colors || readColors();
+export function drawEditor(ctx, rows, hover, themeName = "classic") {
+  const theme = getTheme(themeName);
+  baseColors = baseColors || readColors();
+  colors = { ...baseColors, ...theme };
 
   const width = rows[0].length * TILE;
   const height = rows.length * TILE;
@@ -36,12 +40,9 @@ export function drawEditor(ctx, rows, hover) {
       const py = y * TILE;
 
       if (tile === "#") {
-        ctx.fillStyle = colors.fg2;
-        ctx.fillRect(px, py, TILE, TILE);
-        ctx.fillStyle = colors.fg;
-        ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+        drawWall(ctx, px, py, theme);
       } else {
-        ctx.fillStyle = colors.surface;
+        ctx.fillStyle = (x + y) % 2 === 0 ? colors.floor : colors.floorAlt;
         ctx.fillRect(px, py, TILE, TILE);
         ctx.strokeStyle = colors.border;
         ctx.lineWidth = 1;
@@ -49,7 +50,7 @@ export function drawEditor(ctx, rows, hover) {
       }
 
       if (tile === "P") {
-        drawPlayer(ctx, px, py);
+        drawPlayer(ctx, px, py, theme);
       } else if (tile === "B") {
         drawBox(ctx, px, py);
       } else if (tile === "b") {
@@ -91,6 +92,29 @@ export function drawEditor(ctx, rows, hover) {
       TILE - 4,
       TILE - 4
     );
+  }
+}
+
+function drawWall(ctx, px, py, theme) {
+  ctx.fillStyle = colors.wall;
+  ctx.fillRect(px, py, TILE, TILE);
+  ctx.fillStyle = colors.wallInner;
+  ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+
+  if (theme.decoration === "snow") {
+    ctx.fillStyle = colors.surface;
+    ctx.fillRect(px + 3, py + 3, TILE - 6, 8);
+  }
+
+  if (theme.decoration === "bricks") {
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px + 4, py + TILE / 2);
+    ctx.lineTo(px + TILE - 4, py + TILE / 2);
+    ctx.moveTo(px + TILE / 2, py + 4);
+    ctx.lineTo(px + TILE / 2, py + TILE / 2);
+    ctx.stroke();
   }
 }
 
@@ -149,16 +173,47 @@ function drawBox(ctx, px, py) {
   ctx.stroke();
 }
 
-function drawPlayer(ctx, px, py) {
+function drawPlayer(ctx, px, py, theme) {
   const pad = 9;
+  const body = colors.player;
+  const detail = colors.playerDetail;
 
-  ctx.fillStyle = colors.accent;
+  ctx.strokeStyle = body;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px + TILE / 2, py + pad);
+  ctx.lineTo(px + TILE / 2, py + 3);
+  ctx.stroke();
+
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + 3, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = body;
   ctx.fillRect(px + pad, py + pad, TILE - pad * 2, TILE - pad * 2);
-  ctx.fillStyle = colors.surface;
+
+  if (theme.decoration === "snow") {
+    ctx.fillStyle = colors.accent;
+    ctx.fillRect(px + pad, py + TILE - pad - 7, TILE - pad * 2, 7);
+  }
+
+  if (theme.decoration === "bricks") {
+    ctx.fillStyle = colors.border;
+    ctx.fillRect(px + pad, py + pad, TILE - pad * 2, 6);
+  }
+
+  ctx.fillStyle = detail;
   ctx.beginPath();
   ctx.arc(px + TILE * 0.38, py + TILE * 0.44, 4, 0, Math.PI * 2);
   ctx.arc(px + TILE * 0.62, py + TILE * 0.44, 4, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.strokeStyle = detail;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + TILE * 0.62, 6, 0.15, Math.PI - 0.15);
+  ctx.stroke();
 }
 
 function drawExit(ctx, px, py) {

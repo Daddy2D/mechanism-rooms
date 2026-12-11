@@ -76,6 +76,7 @@ describe("хранилище комнат", () => {
       pack: "Класс",
       musicSeed: 42,
       musicMood: "bright",
+      theme: "winter",
       rows: createEmptyRoom(),
       fog: true,
       fogRadius: 7
@@ -85,6 +86,7 @@ describe("хранилище комнат", () => {
     expect(first.pack).toBe("Класс");
     expect(first.musicSeed).toBe(42);
     expect(first.musicMood).toBe("bright");
+    expect(first.theme).toBe("winter");
     expect(first.fog).toBe(true);
     expect(first.fogRadius).toBe(7);
     expect(getRooms()).toHaveLength(1);

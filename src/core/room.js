@@ -208,6 +208,7 @@ export function createRoom(rows, options = {}) {
     randomLasers: Boolean(options.randomLasers),
     fog: Boolean(options.fog),
     fogRadius,
+    theme: options.theme || "classic",
     explored: new Set(),
     timer: 0,
     moves: 0,
@@ -219,7 +220,8 @@ export function resetRoom(state) {
   return createRoom(state.source, {
     randomLasers: state.randomLasers,
     fog: state.fog,
-    fogRadius: state.fogRadius
+    fogRadius: state.fogRadius,
+    theme: state.theme
   });
 }
 

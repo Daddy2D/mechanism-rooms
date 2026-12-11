@@ -25,7 +25,10 @@ function fogFields(room) {
       : 1,
     musicMood: ["calm", "bright", "dark"].includes(room.musicMood)
       ? room.musicMood
-      : "calm"
+      : "calm",
+    theme: ["classic", "winter", "fortress"].includes(room.theme)
+      ? room.theme
+      : "classic"
   };
 }
 

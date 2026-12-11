@@ -14,6 +14,7 @@ import {
   tileAt
 } from "./room.js";
 import { computeVisibility } from "./visibility.js";
+import { getTheme } from "./themes.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -32,10 +33,13 @@ function readColors() {
   };
 }
 
+let baseColors = null;
 let colors = null;
 
 export function drawRoom(ctx, state) {
-  colors = colors || readColors();
+  const theme = getTheme(state.theme);
+  baseColors = baseColors || readColors();
+  colors = { ...baseColors, ...theme };
 
   const width = state.width * TILE;
   const height = state.height * TILE;
@@ -64,18 +68,22 @@ export function drawRoom(ctx, state) {
       const py = y * TILE;
 
       if (tile === "#") {
-        ctx.fillStyle = colors.fg2;
-        ctx.fillRect(px, py, TILE, TILE);
-        ctx.fillStyle = colors.fg;
-        ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+        drawWall(ctx, px, py, theme);
         continue;
       }
 
-      ctx.fillStyle = colors.surface;
+      ctx.fillStyle = (x + y) % 2 === 0 ? colors.floor : colors.floorAlt;
       ctx.fillRect(px, py, TILE, TILE);
       ctx.strokeStyle = colors.border;
       ctx.lineWidth = 1;
       ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+
+      if (theme.decoration === "snow" && (x * 7 + y * 11) % 5 === 0) {
+        ctx.fillStyle = colors.surface;
+        ctx.beginPath();
+        ctx.arc(px + 14 + ((x * 13 + y * 7) % 28), py + 14 + ((x * 5 + y * 17) % 28), 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (tile === "D" || DOOR_COLORS[tile]) {
         drawDoor(ctx, px, py, doors[tile], DOOR_COLORS[tile]);
@@ -170,7 +178,7 @@ export function drawRoom(ctx, state) {
     drawFog(ctx, state, visible);
   }
 
-  drawPlayer(ctx, state.player.x * TILE, state.player.y * TILE);
+  drawPlayer(ctx, state.player.x * TILE, state.player.y * TILE, theme);
 }
 
 function colorFor(color) {
@@ -181,6 +189,39 @@ function colorFor(color) {
       green: colors.success
     }[color] || colors.accent
   );
+}
+
+function drawWall(ctx, px, py, theme) {
+  ctx.fillStyle = colors.wall;
+  ctx.fillRect(px, py, TILE, TILE);
+  ctx.fillStyle = colors.wallInner;
+  ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+
+  if (theme.decoration === "snow") {
+    ctx.fillStyle = colors.surface;
+    ctx.fillRect(px + 3, py + 3, TILE - 6, 8);
+    ctx.beginPath();
+    ctx.moveTo(px + 12, py + 11);
+    ctx.lineTo(px + 17, py + 20);
+    ctx.lineTo(px + 22, py + 11);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  if (theme.decoration === "bricks") {
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px + 4, py + TILE / 2);
+    ctx.lineTo(px + TILE - 4, py + TILE / 2);
+    ctx.moveTo(px + TILE / 2, py + 4);
+    ctx.lineTo(px + TILE / 2, py + TILE / 2);
+    ctx.moveTo(px + TILE / 4, py + TILE / 2);
+    ctx.lineTo(px + TILE / 4, py + TILE - 4);
+    ctx.moveTo(px + (TILE * 3) / 4, py + TILE / 2);
+    ctx.lineTo(px + (TILE * 3) / 4, py + TILE - 4);
+    ctx.stroke();
+  }
 }
 
 function drawBeam(ctx, state, visible = null) {
@@ -463,19 +504,44 @@ function drawBox(ctx, px, py) {
   ctx.stroke();
 }
 
-function drawPlayer(ctx, px, py) {
+function drawPlayer(ctx, px, py, theme) {
   const pad = 9;
+  const body = colors.player;
+  const detail = colors.playerDetail;
 
-  ctx.fillStyle = colors.accent;
+  ctx.strokeStyle = body;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px + TILE / 2, py + pad);
+  ctx.lineTo(px + TILE / 2, py + 3);
+  ctx.stroke();
+
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(px + TILE / 2, py + 3, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = body;
   ctx.fillRect(px + pad, py + pad, TILE - pad * 2, TILE - pad * 2);
 
-  ctx.fillStyle = colors.surface;
+  if (theme.decoration === "snow") {
+    ctx.fillStyle = colors.accent;
+    ctx.fillRect(px + pad, py + TILE - pad - 7, TILE - pad * 2, 7);
+    ctx.fillRect(px + TILE - pad - 5, py + TILE - pad - 7, 7, 11);
+  }
+
+  if (theme.decoration === "bricks") {
+    ctx.fillStyle = colors.border;
+    ctx.fillRect(px + pad, py + pad, TILE - pad * 2, 6);
+  }
+
+  ctx.fillStyle = detail;
   ctx.beginPath();
   ctx.arc(px + TILE * 0.38, py + TILE * 0.44, 4, 0, Math.PI * 2);
   ctx.arc(px + TILE * 0.62, py + TILE * 0.44, 4, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = colors.surface;
+  ctx.strokeStyle = detail;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE * 0.62, 6, 0.15, Math.PI - 0.15);

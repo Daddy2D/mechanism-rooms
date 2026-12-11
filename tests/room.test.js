@@ -132,6 +132,14 @@ describe("комната", () => {
     expect(reset.solved).toBe(false);
   });
 
+  it("сохраняет тему при сбросе", () => {
+    const room = createRoom(DEMO_ROOM, { theme: "winter" });
+    const reset = resetRoom(room);
+
+    expect(room.theme).toBe("winter");
+    expect(reset.theme).toBe("winter");
+  });
+
   it("требует ровно одного игрока и один финиш", () => {
     expect(() => createRoom(["#####", "#PPX#", "#####"])).toThrow();
     expect(() => createRoom(["#####", "#P..#", "#####"])).toThrow();

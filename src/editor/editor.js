@@ -75,6 +75,7 @@ const fogInput = document.getElementById("fogEnabled");
 const fogRadiusInput = document.getElementById("fogRadius");
 const musicSeedInput = document.getElementById("musicSeed");
 const musicMoodInput = document.getElementById("musicMood");
+const themeSelect = document.getElementById("roomTheme");
 const nameInput = document.getElementById("roomName");
 const packInput = document.getElementById("roomPack");
 const savedSelect = document.getElementById("savedRooms");
@@ -94,6 +95,7 @@ let fogEnabled = false;
 let fogRadius = 5;
 let musicSeed = 1;
 let musicMood = "calm";
+let roomTheme = "classic";
 let roomPack = "";
 let hover = null;
 let hoverKey = "";
@@ -115,7 +117,7 @@ function draw() {
     canvas.height = height;
   }
 
-  drawEditor(ctx, rows, hover);
+  drawEditor(ctx, rows, hover, roomTheme);
   updateStatus();
   updateHistoryButtons();
   deleteBtn.disabled = !roomId;
@@ -214,6 +216,17 @@ function readMusicInputs() {
     ? musicMoodInput.value
     : "calm";
   return { musicSeed, musicMood };
+}
+
+function syncThemeInput() {
+  themeSelect.value = roomTheme;
+}
+
+function readThemeInput() {
+  roomTheme = ["classic", "winter", "fortress"].includes(themeSelect.value)
+    ? themeSelect.value
+    : "classic";
+  return roomTheme;
 }
 
 function readSizeInputs() {
@@ -357,7 +370,7 @@ function buildPalette() {
     button.type = "button";
     button.className = "palette-item";
     button.dataset.entry = item.id;
-    button.innerHTML = `<span class="palette-letter"></span><span>${item.name}</span>`;
+    button.innerHTML = `<canvas class="palette-icon" width="${TILE}" height="${TILE}" aria-hidden="true"></canvas><span class="palette-letter"></span><span>${item.name}</span>`;
 
     button.addEventListener("click", () => setEntry(item));
 
@@ -379,6 +392,12 @@ function updatePalette() {
 
     if (letter) {
       letter.textContent = charFor(item);
+    }
+
+    const icon = button.querySelector(".palette-icon");
+
+    if (icon) {
+      drawEditor(icon.getContext("2d"), [charFor(item)], null, roomTheme);
     }
 
     button.classList.toggle("active", item.id === selectedEntryId);
@@ -412,6 +431,7 @@ function save() {
     name: nameInput.value,
     pack: readPackInput(),
     rows,
+    theme: readThemeInput(),
     ...readFogInputs(),
     ...readMusicInputs()
   });
@@ -442,7 +462,8 @@ function resetEditor(
   radius = 5,
   pack = "",
   seed = 1,
-  mood = "calm"
+  mood = "calm",
+  theme = "classic"
 ) {
   rows = createEmptyRoom(width, height);
   roomId = null;
@@ -453,6 +474,9 @@ function resetEditor(
     ? Math.min(9999, Math.max(1, Math.trunc(Number(seed))))
     : 1;
   musicMood = ["calm", "bright", "dark"].includes(mood) ? mood : "calm";
+  roomTheme = ["classic", "winter", "fortress"].includes(theme)
+    ? theme
+    : "classic";
   nameInput.value = "Моя комната";
   undoStack = [];
   redoStack = [];
@@ -464,6 +488,7 @@ function resetEditor(
   syncFogInputs();
   syncPackInput();
   syncMusicInputs();
+  syncThemeInput();
   draw();
 }
 
@@ -476,6 +501,7 @@ function newRoom() {
   const fog = readFogInputs();
   const pack = readPackInput();
   const music = readMusicInputs();
+  const theme = readThemeInput();
 
   resetEditor(
     width,
@@ -484,7 +510,8 @@ function newRoom() {
     fog.fogRadius,
     pack,
     music.musicSeed,
-    music.musicMood
+    music.musicMood,
+    theme
   );
 }
 
@@ -515,6 +542,9 @@ function loadSelected() {
   musicMood = ["calm", "bright", "dark"].includes(room.musicMood)
     ? room.musicMood
     : "calm";
+  roomTheme = ["classic", "winter", "fortress"].includes(room.theme)
+    ? room.theme
+    : "classic";
   fogEnabled = Boolean(room.fog);
   fogRadius = clampFogRadius(room.fogRadius, 5);
   undoStack = [];
@@ -524,6 +554,7 @@ function loadSelected() {
   syncFogInputs();
   syncPackInput();
   syncMusicInputs();
+  syncThemeInput();
   draw();
 }
 
@@ -537,6 +568,7 @@ function removeSelected() {
   const fog = readFogInputs();
   const pack = readPackInput();
   const music = readMusicInputs();
+  const theme = readThemeInput();
 
   deleteRoom(roomId);
   resetEditor(
@@ -546,7 +578,8 @@ function removeSelected() {
     fog.fogRadius,
     pack,
     music.musicSeed,
-    music.musicMood
+    music.musicMood,
+    theme
   );
   showToast("Комната удалена.", "success");
 }
@@ -579,6 +612,7 @@ function exportRoom() {
     name: nameInput.value.trim() || "Моя комната",
     pack: readPackInput(),
     rows,
+    theme: readThemeInput(),
     ...readFogInputs(),
     ...readMusicInputs(),
     updatedAt: Date.now()
@@ -657,6 +691,9 @@ function importRoom(file) {
       musicMood = ["calm", "bright", "dark"].includes(data.musicMood)
         ? data.musicMood
         : "calm";
+      roomTheme = ["classic", "winter", "fortress"].includes(data.theme)
+        ? data.theme
+        : "classic";
       fogEnabled = Boolean(data.fog);
       fogRadius = clampFogRadius(data.fogRadius, 5);
       nameInput.value =
@@ -671,6 +708,7 @@ function importRoom(file) {
       syncFogInputs();
       syncPackInput();
       syncMusicInputs();
+      syncThemeInput();
       draw();
       showToast("Комната загружена. Не забудь сохранить.", "success");
     } catch (error) {
@@ -785,6 +823,12 @@ nameInput.addEventListener("input", () => setDirty(true));
 packInput.addEventListener("input", () => setDirty(true));
 musicSeedInput.addEventListener("input", () => setDirty(true));
 musicMoodInput.addEventListener("change", () => setDirty(true));
+themeSelect.addEventListener("change", () => {
+  readThemeInput();
+  setDirty(true);
+  draw();
+  updatePalette();
+});
 fogInput.addEventListener("change", () => {
   readFogInputs();
   setDirty(true);
@@ -871,4 +915,5 @@ syncSizeInputs();
 syncFogInputs();
 syncPackInput();
 syncMusicInputs();
+syncThemeInput();
 draw();

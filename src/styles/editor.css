@@ -208,13 +208,21 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
   color: var(--accent-on);
   background: var(--accent);
   border-radius: var(--radius-sm);
+  font-size: 10px;
   font-weight: 800;
+}
+
+.palette-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: var(--radius-sm);
 }
 
 .palette-item.active .palette-letter {

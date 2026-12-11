@@ -78,6 +78,9 @@ export function sanitizeRoomRecord(raw) {
   const musicMood = ["calm", "bright", "dark"].includes(raw.musicMood)
     ? raw.musicMood
     : "calm";
+  const theme = ["classic", "winter", "fortress"].includes(raw.theme)
+    ? raw.theme
+    : "classic";
 
   return {
     version: 1,
@@ -86,6 +89,7 @@ export function sanitizeRoomRecord(raw) {
     pack,
     musicSeed,
     musicMood,
+    theme,
     rows,
     fog: Boolean(raw.fog),
     fogRadius: Number.isFinite(Number(raw.fogRadius))
