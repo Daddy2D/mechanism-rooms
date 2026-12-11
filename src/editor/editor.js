@@ -959,14 +959,6 @@ canvas.addEventListener("pointerdown", event => {
     // Синтетические события и некоторые браузеры не дают захват.
   }
 
-  const tile = rows[cell.y][cell.x];
-
-  if (event.button !== 2 && ENEMY_CHARS[tile]) {
-    selectedDirection = enemyDirs[`${cell.x},${cell.y}`] || "right";
-    syncDirectionInput();
-    updatePalette();
-  }
-
   paint(cell, event.button === 2 ? "." : selectedTile);
 });
 

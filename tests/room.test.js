@@ -15,7 +15,8 @@ import {
   rotateLaser,
   sanitizeEnemyDirs,
   serializeRoom,
-  solveRoom
+  solveRoom,
+  validateRoomRows
 } from "../src/core/room.js";
 
 function walk(room, directions) {
@@ -808,5 +809,18 @@ describe("враги", () => {
     );
 
     expect(result.solvable).toBe(true);
+  });
+
+  it("не ругает ящик и лазер, если в комнате есть враг", () => {
+    const result = validateRoomRows([
+      "##########",
+      "#PB.LAG.X#",
+      "##########"
+    ]);
+    const warnings = result.warnings.join(" ");
+
+    expect(result.errors).toEqual([]);
+    expect(warnings).not.toContain("Есть ящик, но нет кнопки");
+    expect(warnings).not.toContain("Есть лазер, но нет приёмника");
   });
 });
