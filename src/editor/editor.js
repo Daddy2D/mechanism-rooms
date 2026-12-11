@@ -517,7 +517,7 @@ function paint(cell, char) {
   next[cell.y][cell.x] = char;
   const key = `${cell.x},${cell.y}`;
 
-  if (ENEMY_CHARS[char]) {
+  if (char === "G" || char === "A") {
     enemyDirs[key] = selectedDirection;
   } else {
     delete enemyDirs[key];

@@ -119,7 +119,9 @@ export function sanitizeEnemyDirs(rows, raw) {
 
   for (let y = 0; y < rows.length; y++) {
     for (let x = 0; x < rows[y].length; x++) {
-      if (!ENEMY_CHARS[rows[y][x]]) {
+      const type = ENEMY_CHARS[rows[y][x]];
+
+      if (type !== "guard" && type !== "patrol") {
         continue;
       }
 
