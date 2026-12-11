@@ -10,7 +10,7 @@ export const ROOM_CHARS = new Set([
   "#", ".", "P", "B", "b", "D", "d", "e", "f", "t", "X",
   "L", "J", "K", "M", "N", "R", "S", "T",
   "1", "2", "3", "4", "5", "6", "~", "%", "*", "r", "o", "g",
-  "u", "v", "w"
+  "u", "v", "w", "G", "A"
 ]);
 
 export const TELEPORT_CHARS = new Set(["1", "2", "3", "4", "5", "6"]);
@@ -69,6 +69,50 @@ export const DOOR_COLORS = {
   f: "green"
 };
 
+// ============================================
+// ВРАГИ
+// ============================================
+// G — страж: стоит и поворачивает взгляд.
+// A — патрульный: ходит по прямой и разворачивается.
+export const ENEMY_CHARS = {
+  G: "guard",
+  A: "patrol"
+};
+
+export const ENEMY_DIRECTIONS = {
+  right: [1, 0],
+  down: [0, 1],
+  left: [-1, 0],
+  up: [0, -1]
+};
+
+export function normalizeEnemyDir(value) {
+  return ENEMY_DIRECTIONS[value] ? value : "right";
+}
+
+// Оставляет направления только у клеток с врагами. Нужен сохранению,
+// пакам и редактору, чтобы карта не расходилась с сеткой.
+export function sanitizeEnemyDirs(rows, raw) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const dirs = {};
+
+  for (let y = 0; y < rows.length; y++) {
+    for (let x = 0; x < rows[y].length; x++) {
+      if (!ENEMY_CHARS[rows[y][x]]) {
+        continue;
+      }
+
+      dirs[`${x},${y}`] = normalizeEnemyDir(source[`${x},${y}`]);
+    }
+  }
+
+  return dirs;
+}
+
+export function enemyAt(state, x, y) {
+  return state.enemies.find(enemy => enemy.x === x && enemy.y === y) || null;
+}
+
 export const DEMO_ROOM = [
   "############",
   "#P....#....#",
@@ -96,6 +140,7 @@ export function parseRoomRows(rows, options = {}) {
   const boxes = [];
   const mirrors = [];
   const lasers = [];
+  const enemies = [];
   const base = [];
 
   for (let y = 0; y < rows.length; y++) {
@@ -120,6 +165,19 @@ export function parseRoomRows(rows, options = {}) {
 
       if (char === "B") {
         boxes.push({ x, y });
+        line.push(".");
+        continue;
+      }
+
+      if (ENEMY_CHARS[char]) {
+        enemies.push({
+          x,
+          y,
+          type: ENEMY_CHARS[char],
+          dir: normalizeEnemyDir(
+            options.enemyDirs && options.enemyDirs[`${x},${y}`]
+          )
+        });
         line.push(".");
         continue;
       }
@@ -186,7 +244,7 @@ export function parseRoomRows(rows, options = {}) {
     }
   }
 
-  return { base, width, height: rows.length, player, boxes, mirrors, lasers, exit };
+  return { base, width, height: rows.length, player, boxes, mirrors, lasers, enemies, exit };
 }
 
 export function createRoom(rows, options = {}) {
@@ -204,6 +262,8 @@ export function createRoom(rows, options = {}) {
     boxes: parsed.boxes.map(box => ({ ...box })),
     mirrors: parsed.mirrors.map(mirror => ({ ...mirror })),
     lasers: parsed.lasers.map(laser => ({ ...laser, dir: [...laser.dir] })),
+    enemies: parsed.enemies.map(enemy => ({ ...enemy })),
+    enemyDirs: sanitizeEnemyDirs(rows, options.enemyDirs),
     exit: { ...parsed.exit },
     randomLasers: Boolean(options.randomLasers),
     fog: Boolean(options.fog),
@@ -220,7 +280,8 @@ export function resetRoom(state) {
     randomLasers: state.randomLasers,
     fog: state.fog,
     fogRadius: state.fogRadius,
-    theme: state.theme
+    theme: state.theme,
+    enemyDirs: state.enemyDirs
   });
 }
 
@@ -243,6 +304,10 @@ export function serializeRoom(state) {
     if (char) {
       rows[laser.y][laser.x] = char;
     }
+  }
+
+  for (const enemy of state.enemies) {
+    rows[enemy.y][enemy.x] = enemy.type === "guard" ? "G" : "A";
   }
 
   rows[state.player.y][state.player.x] = "P";
@@ -1134,6 +1199,10 @@ function stateKey(state) {
     )
     .sort()
     .join("|");
+  const enemies = state.enemies
+    .map(enemy => `${enemy.x},${enemy.y},${enemy.type},${enemy.dir}`)
+    .sort()
+    .join("|");
 
-  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}|${state.timer || 0}`;
+  return `${state.player.x},${state.player.y}|${boxes}|${mirrors}|${lasers}|${enemies}|${state.timer || 0}`;
 }

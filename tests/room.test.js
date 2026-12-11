@@ -5,6 +5,7 @@ import {
   buttonState,
   createRoom,
   doorOpenMap,
+  guardGazeCells,
   interactAdjacent,
   isDoorOpen,
   laserAt,
@@ -12,6 +13,7 @@ import {
   resetRoom,
   rotateAdjacentMirror,
   rotateLaser,
+  sanitizeEnemyDirs,
   serializeRoom,
   solveRoom
 } from "../src/core/room.js";
@@ -639,5 +641,53 @@ describe("комната", () => {
 
     expect(pushed.boxes).toEqual([{ x: 6, y: 1 }]);
     expect(pushed.player).toEqual({ x: 2, y: 1 });
+  });
+});
+
+describe("враги", () => {
+  it("разбирает стражей и патрульных с направлением", () => {
+    const room = createRoom(
+      [
+        "########",
+        "#P.G.AX#",
+        "########"
+      ],
+      { enemyDirs: { "3,1": "down", "5,1": "left" } }
+    );
+
+    expect(room.enemies).toEqual([
+      { x: 3, y: 1, type: "guard", dir: "down" },
+      { x: 5, y: 1, type: "patrol", dir: "left" }
+    ]);
+  });
+
+  it("без направления враг смотрит вправо", () => {
+    const room = createRoom(["######", "#PGAX#", "######"]);
+
+    expect(room.enemies.map(enemy => enemy.dir)).toEqual(["right", "right"]);
+  });
+
+  it("чистит направления вне врагов", () => {
+    expect(
+      sanitizeEnemyDirs(["######", "#PGAX#", "######"], {
+        "1,1": "up",
+        "2,1": "left",
+        "3,1": "bad",
+        "9,9": "down"
+      })
+    ).toEqual({ "2,1": "left", "3,1": "right" });
+  });
+
+  it("сброс возвращает врагов на места", () => {
+    const room = createRoom(
+      ["########", "#P..A.X#", "########"],
+      { enemyDirs: { "4,1": "right" } }
+    );
+    const moved = movePlayer(room, "right");
+    const reset = resetRoom(moved);
+
+    expect(reset.enemies).toEqual([
+      { x: 4, y: 1, type: "patrol", dir: "right" }
+    ]);
   });
 });
