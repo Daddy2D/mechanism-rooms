@@ -404,6 +404,8 @@ function undo() {
     return;
   }
 
+  notice = "";
+  clearTimeout(noticeTimer);
   room = previous;
   render();
 }

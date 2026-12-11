@@ -731,6 +731,31 @@ describe("враги", () => {
     expect(second.enemies[0].x).toBe(5);
   });
 
+  it("патрульный разворачивается у стены", () => {
+    const room = createRoom(
+      [
+        "#########",
+        "#P......#",
+        "#..A....#",
+        "#......X#",
+        "#########"
+      ],
+      { enemyDirs: { "3,2": "right" } }
+    );
+    let current = room;
+
+    for (let step = 0; step < 5; step++) {
+      current = movePlayer(current, "right");
+    }
+
+    expect(current.enemies[0]).toEqual({
+      x: 7,
+      y: 2,
+      type: "patrol",
+      dir: "left"
+    });
+  });
+
   it("игрок не может шагнуть во врага", () => {
     const room = createRoom(
       ["#######", "#PAG.X#", "#######"],
