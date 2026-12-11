@@ -14,6 +14,15 @@ function cleanName(value, fallback) {
     : fallback;
 }
 
+function fogFields(room) {
+  return {
+    fog: Boolean(room.fog),
+    fogRadius: Number.isFinite(Number(room.fogRadius))
+      ? Math.min(10, Math.max(2, Math.trunc(Number(room.fogRadius))))
+      : 5
+  };
+}
+
 export function buildRoomPack(rooms, name = "Комнаты класса") {
   if (!Array.isArray(rooms) || rooms.length === 0) {
     throw new Error("В паке нет комнат.");
@@ -38,7 +47,8 @@ export function buildRoomPack(rooms, name = "Комнаты класса") {
 
     return {
       name: cleanName(room.name, `Комната ${index + 1}`),
-      rows
+      rows,
+      ...fogFields(room)
     };
   });
 
@@ -82,7 +92,8 @@ export function parseRoomPack(raw) {
 
     return {
       name: cleanName(room.name, `Комната ${index + 1}`),
-      rows
+      rows,
+      ...fogFields(room)
     };
   });
 

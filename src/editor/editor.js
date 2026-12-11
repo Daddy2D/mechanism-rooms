@@ -61,6 +61,8 @@ const colorSelect = document.getElementById("tileColor");
 const widthInput = document.getElementById("roomWidth");
 const heightInput = document.getElementById("roomHeight");
 const resizeBtn = document.getElementById("resizeBtn");
+const fogInput = document.getElementById("fogEnabled");
+const fogRadiusInput = document.getElementById("fogRadius");
 const nameInput = document.getElementById("roomName");
 const savedSelect = document.getElementById("savedRooms");
 const status = document.getElementById("status");
@@ -75,6 +77,8 @@ let roomId = null;
 let selectedEntryId = "floor";
 let selectedColor = "red";
 let selectedTile = ".";
+let fogEnabled = false;
+let fogRadius = 5;
 let hover = null;
 let hoverKey = "";
 let drawing = false;
@@ -148,6 +152,27 @@ function clampSize(value, fallback) {
 function syncSizeInputs() {
   widthInput.value = rows[0].length;
   heightInput.value = rows.length;
+}
+
+function clampFogRadius(value, fallback = 5) {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return fallback;
+  }
+
+  return Math.min(10, Math.max(2, Math.trunc(number)));
+}
+
+function syncFogInputs() {
+  fogInput.checked = fogEnabled;
+  fogRadiusInput.value = fogRadius;
+}
+
+function readFogInputs() {
+  fogEnabled = fogInput.checked;
+  fogRadius = clampFogRadius(fogRadiusInput.value, fogRadius);
+  return { fog: fogEnabled, fogRadius };
 }
 
 function readSizeInputs() {
@@ -340,7 +365,8 @@ function save() {
   const saved = saveRoom({
     id: roomId,
     name: nameInput.value,
-    rows
+    rows,
+    ...readFogInputs()
   });
 
   if (!saved) {
@@ -362,9 +388,11 @@ function save() {
   return true;
 }
 
-function resetEditor(width = 12, height = 8) {
+function resetEditor(width = 12, height = 8, fog = false, radius = 5) {
   rows = createEmptyRoom(width, height);
   roomId = null;
+  fogEnabled = Boolean(fog);
+  fogRadius = clampFogRadius(radius, 5);
   nameInput.value = "Моя комната";
   undoStack = [];
   redoStack = [];
@@ -373,6 +401,7 @@ function resetEditor(width = 12, height = 8) {
   setDirty(false);
   refreshRooms();
   syncSizeInputs();
+  syncFogInputs();
   draw();
 }
 
@@ -382,8 +411,9 @@ function newRoom() {
   }
 
   const { width, height } = readSizeInputs();
+  const fog = readFogInputs();
 
-  resetEditor(width, height);
+  resetEditor(width, height, fog.fog, fog.fogRadius);
 }
 
 function loadSelected() {
@@ -406,10 +436,13 @@ function loadSelected() {
   rows = room.rows.slice();
   roomId = room.id;
   nameInput.value = room.name;
+  fogEnabled = Boolean(room.fog);
+  fogRadius = clampFogRadius(room.fogRadius, 5);
   undoStack = [];
   redoStack = [];
   setDirty(false);
   syncSizeInputs();
+  syncFogInputs();
   draw();
 }
 
@@ -420,9 +453,10 @@ function removeSelected() {
 
   const width = rows[0].length;
   const height = rows.length;
+  const fog = readFogInputs();
 
   deleteRoom(roomId);
-  resetEditor(width, height);
+  resetEditor(width, height, fog.fog, fog.fogRadius);
   showToast("Комната удалена.", "success");
 }
 
@@ -453,6 +487,7 @@ function exportRoom() {
     version: 1,
     name: nameInput.value.trim() || "Моя комната",
     rows,
+    ...readFogInputs(),
     updatedAt: Date.now()
   };
 
@@ -522,6 +557,8 @@ function importRoom(file) {
 
       rows = data.rows.map(row => String(row));
       roomId = null;
+      fogEnabled = Boolean(data.fog);
+      fogRadius = clampFogRadius(data.fogRadius, 5);
       nameInput.value =
         typeof data.name === "string" && data.name.trim()
           ? data.name.trim()
@@ -531,6 +568,7 @@ function importRoom(file) {
       setDirty(true);
       refreshRooms();
       syncSizeInputs();
+      syncFogInputs();
       draw();
       showToast("Комната загружена. Не забудь сохранить.", "success");
     } catch (error) {
@@ -642,6 +680,15 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener("contextmenu", event => event.preventDefault());
 
 nameInput.addEventListener("input", () => setDirty(true));
+fogInput.addEventListener("change", () => {
+  readFogInputs();
+  setDirty(true);
+});
+fogRadiusInput.addEventListener("change", () => {
+  readFogInputs();
+  syncFogInputs();
+  setDirty(true);
+});
 savedSelect.addEventListener("change", loadSelected);
 colorSelect.addEventListener("change", () => {
   selectedColor = colorSelect.value;
@@ -716,4 +763,5 @@ refreshRooms();
 colorSelect.value = selectedColor;
 nameInput.value = "Моя комната";
 syncSizeInputs();
+syncFogInputs();
 draw();

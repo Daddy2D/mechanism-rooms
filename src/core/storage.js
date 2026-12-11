@@ -72,6 +72,10 @@ export function sanitizeRoomRecord(raw) {
     id: typeof raw.id === "string" && raw.id ? raw.id : makeId(),
     name,
     rows,
+    fog: Boolean(raw.fog),
+    fogRadius: Number.isFinite(Number(raw.fogRadius))
+      ? Math.min(10, Math.max(2, Math.trunc(Number(raw.fogRadius))))
+      : 5,
     updatedAt: Number.isFinite(Number(raw.updatedAt))
       ? Math.trunc(Number(raw.updatedAt))
       : Date.now()

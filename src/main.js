@@ -74,7 +74,11 @@ if (params.has("campaign")) {
 }
 
 const initialRows = savedRoom ? savedRoom.rows : DEMO_ROOM;
-let room = createRoom(initialRows);
+let room = createRoom(initialRows, {
+  randomLasers: true,
+  fog: Boolean(savedRoom && savedRoom.fog),
+  fogRadius: savedRoom ? savedRoom.fogRadius : 5
+});
 
 if (savedRoom) {
   const prefix =
@@ -142,16 +146,18 @@ function render() {
     const mirror = adjacentMirror(room);
     const laser = adjacentLaser(room);
     const hasDoor = room.base.some(row => /[Ddef]/.test(row));
-    const doorsOpen = allDoorsOpen(room);
+    const doorsOpen = hasDoor && allDoorsOpen(room);
 
     if (mirror) {
       status.textContent = doorsOpen
         ? "E — повернуть зеркало. Двери открыты."
         : "E — повернуть зеркало.";
     } else if (laser) {
-      status.textContent = doorsOpen
-        ? "E — повернуть лазер. Двери открыты."
-        : "E — повернуть лазер.";
+      status.textContent = laser.active
+        ? doorsOpen
+          ? "E — повернуть лазер. Двери открыты."
+          : "E — повернуть лазер."
+        : "E — включить лазер.";
     } else if (!hasDoor) {
       status.textContent = "Дойди до финиша.";
     } else {

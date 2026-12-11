@@ -20,6 +20,15 @@ function walk(room, directions) {
   return directions.reduce((state, direction) => movePlayer(state, direction), room);
 }
 
+function activeRoom(rows) {
+  const room = createRoom(rows);
+
+  return {
+    ...room,
+    lasers: room.lasers.map(laser => ({ ...laser, active: true }))
+  };
+}
+
 describe("комната", () => {
   it("разбирает демо-комнату", () => {
     const room = createRoom(DEMO_ROOM);
@@ -149,7 +158,7 @@ describe("комната", () => {
   });
 
   it("лазер через зеркало включает приёмник", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "########",
       "#P...R.#",
       "#..L.M.#",
@@ -163,7 +172,7 @@ describe("комната", () => {
   });
 
   it("ящик перекрывает лазер", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "########",
       "#P..LBR#",
       "#......#",
@@ -232,7 +241,7 @@ describe("комната", () => {
   });
 
   it("поворот зеркала меняет луч и открывает дверь", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "########",
       "#P...R.#",
       "#..L.N.#",
@@ -249,7 +258,7 @@ describe("комната", () => {
   });
 
   it("все приёмники должны быть включены", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "##########",
       "#P..L.R.R#",
       "#.......X#",
@@ -263,7 +272,7 @@ describe("комната", () => {
   });
 
   it("приёмник не реагирует на чужой цвет", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "########",
       "#P.L.SX#",
       "########"
@@ -274,7 +283,7 @@ describe("комната", () => {
   });
 
   it("лазеры разных цветов включают свои приёмники", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "############",
       "#P.L.R.J.SX#",
       "############"
@@ -287,7 +296,7 @@ describe("комната", () => {
   });
 
   it("одно зеркало отражает два луча разных цветов", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "############",
       "#P....R....#",
       "#..........#",
@@ -305,7 +314,7 @@ describe("комната", () => {
   });
 
   it("лазер можно повернуть и луч уходит с приёмника", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "########",
       "#P..L.R#",
       "#.....X#",
@@ -320,7 +329,7 @@ describe("комната", () => {
     expect(beamPath(turned).receivers[0].powered).toBe(false);
   });
 
-  it("игрок поворачивает лазер рядом с собой", () => {
+  it("игрок сначала включает лазер, потом поворачивает", () => {
     const room = createRoom([
       "########",
       "#P.L...#",
@@ -328,20 +337,56 @@ describe("комната", () => {
       "########"
     ]);
     const near = movePlayer(room, "right");
-    const turned = interactAdjacent(near);
+    const activated = interactAdjacent(near);
+
+    expect(laserAt(activated, 3, 1).active).toBe(true);
+    expect(laserAt(activated, 3, 1).dir).toEqual([1, 0]);
+    expect(activated.moves).toBe(near.moves + 1);
+
+    const turned = interactAdjacent(activated);
 
     expect(laserAt(turned, 3, 1).dir).toEqual([0, 1]);
-    expect(turned.moves).toBe(near.moves + 1);
+    expect(turned.moves).toBe(activated.moves + 1);
+  });
+
+  it("лазеры начинают выключенными", () => {
+    const room = createRoom([
+      "########",
+      "#P.L.RX#",
+      "########"
+    ]);
+
+    expect(room.lasers[0].active).toBe(false);
+    expect(beamPath(room).receivers[0].powered).toBe(false);
+  });
+
+  it("стартовое направление лазера можно рандомизировать", () => {
+    const room = createRoom(
+      [
+        "########",
+        "#P.L.RX#",
+        "########"
+      ],
+      { randomLasers: true }
+    );
+
+    expect(room.lasers[0].active).toBe(false);
+    expect([
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1]
+    ]).toContainEqual(room.lasers[0].dir);
   });
 
   it("цветная дверь открывается только своим приёмником", () => {
-    const red = createRoom([
+    const red = activeRoom([
       "########",
       "#P.L.R.#",
       "#....dX#",
       "########"
     ]);
-    const wrong = createRoom([
+    const wrong = activeRoom([
       "########",
       "#P.L.S.#",
       "#....dX#",
@@ -376,7 +421,7 @@ describe("комната", () => {
 
     expect(doorOpenMap(pressed).D).toBe(true);
 
-    const byReceiver = createRoom([
+    const byReceiver = activeRoom([
       "########",
       "#P.L.RD#",
       "#.....X#",
@@ -387,7 +432,7 @@ describe("комната", () => {
   });
 
   it("закрытая дверь перекрывает луч", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "########",
       "#P.L.dR#",
       "#.....X#",
@@ -481,7 +526,7 @@ describe("комната", () => {
   });
 
   it("движущаяся стена перекрывает луч, пока кнопка не нажата", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "##########",
       "#P.bL.%RX#",
       "##########"
@@ -493,7 +538,7 @@ describe("комната", () => {
   });
 
   it("призма делит луч на два", () => {
-    const room = createRoom([
+    const room = activeRoom([
       "#########",
       "#P...R.X#",
       "#..L.*..#",
@@ -509,12 +554,12 @@ describe("комната", () => {
   });
 
   it("фильтр пропускает только свой цвет", () => {
-    const pass = createRoom([
+    const pass = activeRoom([
       "##########",
       "#P.L.r.RX#",
       "##########"
     ]);
-    const block = createRoom([
+    const block = activeRoom([
       "##########",
       "#P.L.o.RX#",
       "##########"

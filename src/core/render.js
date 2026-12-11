@@ -12,6 +12,7 @@ import {
   mirrorAt,
   tileAt
 } from "./room.js";
+import { computeVisibility } from "./visibility.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -45,6 +46,15 @@ export function drawRoom(ctx, state) {
   const doors = doorOpenMap(state);
   const buttons = buttonState(state);
   const beam = beamPath(state);
+  const visible = state.fog ? computeVisibility(state) : null;
+
+  if (visible) {
+    state.explored = state.explored || new Set();
+
+    for (const key of visible) {
+      state.explored.add(key);
+    }
+  }
 
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
@@ -80,7 +90,14 @@ export function drawRoom(ctx, state) {
 
       if (tile === "L" || tile === "J" || tile === "K") {
         const laser = laserAt(state, x, y);
-        drawLaser(ctx, px, py, LASER_COLORS[tile], laser ? laser.dir : [1, 0]);
+        drawLaser(
+          ctx,
+          px,
+          py,
+          LASER_COLORS[tile],
+          laser ? laser.dir : [1, 0],
+          Boolean(laser && laser.active)
+        );
       }
 
       if (tile === "M" || tile === "N") {
@@ -128,10 +145,14 @@ export function drawRoom(ctx, state) {
     }
   }
 
-  drawBeam(ctx, state);
+  drawBeam(ctx, state, visible);
 
   for (const box of state.boxes) {
     drawBox(ctx, box.x * TILE, box.y * TILE);
+  }
+
+  if (visible) {
+    drawFog(ctx, state, visible);
   }
 
   drawPlayer(ctx, state.player.x * TILE, state.player.y * TILE);
@@ -147,11 +168,23 @@ function colorFor(color) {
   );
 }
 
-function drawBeam(ctx, state) {
+function drawBeam(ctx, state, visible = null) {
   const beam = beamPath(state);
 
   if (beam.paths.length === 0) {
     return;
+  }
+
+  if (visible) {
+    ctx.save();
+    ctx.beginPath();
+
+    for (const key of visible) {
+      const [x, y] = key.split(",").map(Number);
+      ctx.rect(x * TILE, y * TILE, TILE, TILE);
+    }
+
+    ctx.clip();
   }
 
   ctx.lineWidth = 4;
@@ -185,24 +218,49 @@ function drawBeam(ctx, state) {
 
     ctx.stroke();
   }
+
+  if (visible) {
+    ctx.restore();
+  }
 }
 
-function drawLaser(ctx, px, py, color, dir = [1, 0]) {
+function drawFog(ctx, state, visible) {
+  ctx.save();
+  ctx.fillStyle = colors.fg;
+
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      const key = `${x},${y}`;
+
+      if (visible.has(key)) {
+        continue;
+      }
+
+      ctx.globalAlpha = state.explored && state.explored.has(key) ? 0.62 : 0.94;
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawLaser(ctx, px, py, color, dir = [1, 0], active = true) {
   const [dx, dy] = dir;
   const cx = px + TILE / 2;
   const cy = py + TILE / 2;
+  const beamColor = active ? colorFor(color) : colors.muted;
 
   ctx.fillStyle = colors.fg2;
   ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
 
-  ctx.strokeStyle = colorFor(color);
+  ctx.strokeStyle = beamColor;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + dx * (TILE / 2 - 4), cy + dy * (TILE / 2 - 4));
   ctx.stroke();
 
-  ctx.fillStyle = colorFor(color);
+  ctx.fillStyle = beamColor;
   ctx.beginPath();
   ctx.arc(cx + dx * (TILE / 2 - 10), cy + dy * (TILE / 2 - 10), 5, 0, Math.PI * 2);
   ctx.fill();

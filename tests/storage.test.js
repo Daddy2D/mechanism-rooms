@@ -70,10 +70,14 @@ describe("хранилище комнат", () => {
 
     const first = saveRoom({
       name: "Первая",
-      rows: createEmptyRoom()
+      rows: createEmptyRoom(),
+      fog: true,
+      fogRadius: 7
     });
 
     expect(first).not.toBeNull();
+    expect(first.fog).toBe(true);
+    expect(first.fogRadius).toBe(7);
     expect(getRooms()).toHaveLength(1);
     expect(getRoom(first.id).name).toBe("Первая");
 

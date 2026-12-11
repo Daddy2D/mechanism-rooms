@@ -13,6 +13,17 @@ export const ROOM_CHARS = new Set([
 
 export const TELEPORT_CHARS = new Set(["1", "2"]);
 
+export const LASER_DIRECTIONS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1]
+];
+
+export function randomLaserDirection() {
+  return LASER_DIRECTIONS[Math.floor(Math.random() * LASER_DIRECTIONS.length)];
+}
+
 export const PRISM = "*";
 
 export const FILTER_COLORS = {
@@ -51,7 +62,7 @@ export const DEMO_ROOM = [
   "############"
 ];
 
-export function parseRoomRows(rows) {
+export function parseRoomRows(rows, options = {}) {
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new Error("Комната пустая.");
   }
@@ -110,7 +121,8 @@ export function parseRoomRows(rows) {
           x,
           y,
           color: LASER_COLORS[char],
-          dir: [1, 0]
+          dir: options.randomLasers ? randomLaserDirection() : [1, 0],
+          active: false
         });
       }
 
@@ -151,8 +163,11 @@ export function parseRoomRows(rows) {
   return { base, width, height: rows.length, player, boxes, mirrors, lasers, exit };
 }
 
-export function createRoom(rows) {
-  const parsed = parseRoomRows(rows);
+export function createRoom(rows, options = {}) {
+  const parsed = parseRoomRows(rows, options);
+  const fogRadius = Number.isFinite(Number(options.fogRadius))
+    ? Math.min(10, Math.max(2, Math.trunc(Number(options.fogRadius))))
+    : 5;
 
   return {
     source: rows.slice(),
@@ -164,13 +179,21 @@ export function createRoom(rows) {
     mirrors: parsed.mirrors.map(mirror => ({ ...mirror })),
     lasers: parsed.lasers.map(laser => ({ ...laser, dir: [...laser.dir] })),
     exit: { ...parsed.exit },
+    randomLasers: Boolean(options.randomLasers),
+    fog: Boolean(options.fog),
+    fogRadius,
+    explored: new Set(),
     moves: 0,
     solved: false
   };
 }
 
 export function resetRoom(state) {
-  return createRoom(state.source);
+  return createRoom(state.source, {
+    randomLasers: state.randomLasers,
+    fog: state.fog,
+    fogRadius: state.fogRadius
+  });
 }
 
 export function serializeRoom(state) {
@@ -546,13 +569,6 @@ export function rotateAdjacentMirror(state) {
   return mirror ? rotateMirror(state, mirror.x, mirror.y) : state;
 }
 
-const LASER_DIRECTIONS = [
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [0, -1]
-];
-
 export function laserAt(state, x, y) {
   return state.lasers.find(laser => laser.x === x && laser.y === y) || null;
 }
@@ -591,6 +607,34 @@ export function rotateLaser(state, x, y) {
   };
 }
 
+export function activateLaser(state, x, y) {
+  const laser = laserAt(state, x, y);
+
+  if (!laser || laser.active) {
+    return state;
+  }
+
+  return {
+    ...state,
+    lasers: state.lasers.map(item =>
+      item === laser ? { ...item, active: true } : item
+    ),
+    moves: state.moves + 1
+  };
+}
+
+export function interactLaser(state, x, y) {
+  const laser = laserAt(state, x, y);
+
+  if (!laser) {
+    return state;
+  }
+
+  return laser.active
+    ? rotateLaser(state, x, y)
+    : activateLaser(state, x, y);
+}
+
 export function rotateAdjacentLaser(state) {
   const laser = adjacentLaser(state);
 
@@ -598,13 +642,19 @@ export function rotateAdjacentLaser(state) {
 }
 
 export function interactAdjacent(state) {
+  const laser = adjacentLaser(state);
+
+  if (laser && !laser.active) {
+    return activateLaser(state, laser.x, laser.y);
+  }
+
   const mirror = adjacentMirror(state);
 
   if (mirror) {
     return rotateMirror(state, mirror.x, mirror.y);
   }
 
-  return rotateAdjacentLaser(state);
+  return laser ? rotateLaser(state, laser.x, laser.y) : state;
 }
 
 export function doorOpenMap(state) {
@@ -654,6 +704,10 @@ export function beamPath(state) {
   const queue = [];
 
   for (const laser of state.lasers) {
+    if (!laser.active) {
+      continue;
+    }
+
     const [dx, dy] = laser.dir || [1, 0];
 
     queue.push({
@@ -941,7 +995,10 @@ function stateKey(state) {
     .sort()
     .join("|");
   const lasers = state.lasers
-    .map(laser => `${laser.x},${laser.y},${laser.dir[0]},${laser.dir[1]}`)
+    .map(
+      laser =>
+        `${laser.x},${laser.y},${laser.active ? 1 : 0},${laser.dir[0]},${laser.dir[1]}`
+    )
     .sort()
     .join("|");
 
