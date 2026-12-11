@@ -12,7 +12,10 @@ function checkGroup(title, rooms) {
   console.log(`\n${title}`);
 
   for (const [index, room] of rooms.entries()) {
-    const check = validateRoomRows(room.rows);
+    const check = validateRoomRows(room.rows, {
+      fog: Boolean(room.fog),
+      enemyDirs: room.enemyDirs
+    });
     const sizes = [...new Set(room.rows.map(row => row.length))];
     let result = { solvable: false, moves: null, states: 0 };
 

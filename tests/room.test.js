@@ -823,4 +823,31 @@ describe("враги", () => {
     expect(warnings).not.toContain("Есть ящик, но нет кнопки");
     expect(warnings).not.toContain("Есть лазер, но нет приёмника");
   });
+
+  it("не разрешает туман с патрульным", () => {
+    const result = validateRoomRows(
+      ["#######", "#P.A.X#", "#######"],
+      { fog: true }
+    );
+
+    expect(result.errors.join(" ")).toContain("Туман и патрульный");
+  });
+
+  it("разрешает туман со стражем", () => {
+    const result = validateRoomRows(
+      ["#######", "#P.G.X#", "#######"],
+      { fog: true }
+    );
+
+    expect(result.errors).toEqual([]);
+  });
+
+  it("предупреждает, если страж видит игрока на старте", () => {
+    const result = validateRoomRows(
+      ["#######", "#P.G.X#", "#######"],
+      { enemyDirs: { "3,1": "left" } }
+    );
+
+    expect(result.warnings.join(" ")).toContain("Страж видит игрока на старте");
+  });
 });

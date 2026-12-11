@@ -20,7 +20,10 @@ describe("десяток стражей", () => {
 
   it("у каждой комнаты есть враги и направления", () => {
     for (const room of GUARDS_ROOMS) {
-      const check = validateRoomRows(room.rows);
+      const check = validateRoomRows(room.rows, {
+        fog: Boolean(room.fog),
+        enemyDirs: room.enemyDirs
+      });
 
       expect(check.errors, room.name).toEqual([]);
       expect(sanitizeEnemyDirs(room.rows, room.enemyDirs), room.name).toEqual(

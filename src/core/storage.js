@@ -59,7 +59,10 @@ export function sanitizeRoomRecord(raw) {
     return null;
   }
 
-  const check = validateRoomRows(rows);
+  const check = validateRoomRows(rows, {
+    fog: Boolean(raw.fog),
+    enemyDirs: raw.enemyDirs
+  });
 
   if (check.errors.length > 0) {
     return null;

@@ -135,7 +135,7 @@ function draw() {
 }
 
 function updateStatus() {
-  const check = validateRoomRows(rows);
+  const check = validateRoomRows(rows, { fog: fogEnabled, enemyDirs });
 
   if (check.errors.length > 0) {
     status.textContent = `Ошибка: ${check.errors[0]}`;
@@ -585,7 +585,7 @@ function refreshRooms(selectedId) {
 }
 
 function save() {
-  const check = validateRoomRows(rows);
+  const check = validateRoomRows(rows, { fog: fogEnabled, enemyDirs });
 
   if (check.errors.length > 0) {
     showToast(check.errors[0], "error");
@@ -774,7 +774,7 @@ function downloadJson(data, name) {
 }
 
 function exportRoom() {
-  const check = validateRoomRows(rows);
+  const check = validateRoomRows(rows, { fog: fogEnabled, enemyDirs });
 
   if (check.errors.length > 0) {
     showToast(check.errors[0], "error");
@@ -850,7 +850,10 @@ function importRoom(file) {
         return;
       }
 
-      const check = validateRoomRows(data.rows);
+      const check = validateRoomRows(data.rows, {
+        fog: Boolean(data.fog),
+        enemyDirs: data.enemyDirs
+      });
 
       if (check.errors.length > 0) {
         showToast(check.errors[0], "error");
@@ -914,7 +917,7 @@ function testRoom() {
 }
 
 function checkSolution() {
-  const check = validateRoomRows(rows);
+  const check = validateRoomRows(rows, { fog: fogEnabled, enemyDirs });
 
   if (check.errors.length > 0) {
     showToast(check.errors[0], "error");
@@ -1013,11 +1016,13 @@ themeSelect.addEventListener("change", () => {
 fogInput.addEventListener("change", () => {
   readFogInputs();
   setDirty(true);
+  draw();
 });
 fogRadiusInput.addEventListener("change", () => {
   readFogInputs();
   syncFogInputs();
   setDirty(true);
+  draw();
 });
 savedSelect.addEventListener("change", loadSelected);
 colorSelect.addEventListener("change", () => {

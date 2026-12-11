@@ -46,7 +46,10 @@ export function buildRoomPack(rooms, name = "Комнаты класса") {
       throw new Error(`У комнаты ${index + 1} нет карты.`);
     }
 
-    const check = validateRoomRows(rows);
+    const check = validateRoomRows(rows, {
+      fog: Boolean(room.fog),
+      enemyDirs: room.enemyDirs
+    });
 
     if (check.errors.length > 0) {
       throw new Error(
@@ -93,7 +96,10 @@ export function parseRoomPack(raw) {
       throw new Error(`У комнаты ${index + 1} нет карты.`);
     }
 
-    const check = validateRoomRows(rows);
+    const check = validateRoomRows(rows, {
+      fog: Boolean(room.fog),
+      enemyDirs: room.enemyDirs
+    });
 
     if (check.errors.length > 0) {
       throw new Error(

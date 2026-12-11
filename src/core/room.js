@@ -339,7 +339,7 @@ export function serializeRoom(state) {
   return rows.map(row => row.join(""));
 }
 
-export function validateRoomRows(rows) {
+export function validateRoomRows(rows, options = {}) {
   const errors = [];
   const warnings = [];
 
@@ -485,6 +485,32 @@ export function validateRoomRows(rows) {
       if (doorChar && !rowsText.includes(doorChar)) {
         warnings.push(`Кнопка «${color}» без двери этого цвета.`);
       }
+    }
+
+    if (options.fog && parsed.enemies.some(enemy => enemy.type === "patrol")) {
+      errors.push(
+        "Туман и патрульный несовместимы: патрульного не видно. Убери туман или замени его стражем."
+      );
+    }
+
+    const state = createRoom(rows, { enemyDirs: options.enemyDirs });
+
+    if (
+      state.enemies.some(
+        enemy =>
+          enemy.type === "guard" &&
+          guardGazeCells(state, enemy).seesPlayer
+      )
+    ) {
+      warnings.push(
+        "Страж видит игрока на старте: поверни его или убери из луча."
+      );
+    }
+
+    if (parsed.enemies.length > 3) {
+      warnings.push(
+        "Больше трёх врагов: проверка решения может занять больше времени."
+      );
     }
   }
 
