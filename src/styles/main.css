@@ -145,6 +145,32 @@ canvas {
   color: var(--muted);
 }
 
+.color-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.color-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.color-legend canvas {
+  width: 40px;
+  height: 18px;
+  border: 0;
+}
+
+.legend-title {
+  font-weight: 800;
+}
+
 .status.ok {
   color: var(--success);
   font-weight: 800;

@@ -19,6 +19,7 @@ import { getTheme } from "./themes.js";
 import { drawEnemy, drawGuardGaze } from "./enemy-draw.js";
 import { drawEcho } from "./echo-draw.js";
 import { drawRobot } from "./robot-draw.js";
+import { applyLaserDash, drawColorSymbol } from "./color-cues.js";
 
 function readColors() {
   const styles = getComputedStyle(document.documentElement);
@@ -100,7 +101,8 @@ export function drawRoom(ctx, state, time = 0) {
           px,
           py,
           isPressed(state, x, y),
-          colorFor(BUTTON_COLORS[tile])
+          colorFor(BUTTON_COLORS[tile]),
+          BUTTON_COLORS[tile]
         );
       }
 
@@ -275,6 +277,7 @@ function drawBeam(ctx, state, visible = null, time = 0) {
     }
 
     ctx.strokeStyle = colorFor(path.color);
+    applyLaserDash(ctx, path.color);
     ctx.beginPath();
 
     let previous = null;
@@ -299,6 +302,7 @@ function drawBeam(ctx, state, visible = null, time = 0) {
   }
 
   ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
 
   if (visible) {
     ctx.restore();
@@ -368,15 +372,27 @@ function drawLaser(ctx, px, py, color, dir = [1, 0], active = true, time = 0) {
 
   ctx.strokeStyle = beamColor;
   ctx.lineWidth = 3;
+  applyLaserDash(ctx, color);
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + dx * (TILE / 2 - 4), cy + dy * (TILE / 2 - 4));
   ctx.stroke();
+  ctx.setLineDash([]);
 
   ctx.fillStyle = beamColor;
   ctx.beginPath();
   ctx.arc(cx + dx * (TILE / 2 - 10), cy + dy * (TILE / 2 - 10), 5, 0, Math.PI * 2);
   ctx.fill();
+
+  drawColorSymbol(
+    ctx,
+    color,
+    cx - dx * 9,
+    cy - dy * 9,
+    8,
+    colors.surface,
+    2
+  );
 }
 
 function drawMirror(ctx, px, py, slash) {
@@ -412,6 +428,16 @@ function drawReceiver(ctx, px, py, color, powered) {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
+
+  drawColorSymbol(
+    ctx,
+    color,
+    px + TILE / 2,
+    py + TILE / 2,
+    8,
+    powered ? colors.surface : colorFor(color),
+    2
+  );
 }
 
 function drawPrism(ctx, px, py) {
@@ -437,6 +463,16 @@ function drawFilter(ctx, px, py, color) {
   for (let i = 0; i < 3; i++) {
     ctx.fillRect(px + 14 + i * 10, py + 14, 5, TILE - 28);
   }
+
+  drawColorSymbol(
+    ctx,
+    color,
+    px + TILE / 2,
+    py + TILE / 2,
+    10,
+    colors.surface,
+    2
+  );
 }
 
 function isPressed(state, x, y) {
@@ -521,7 +557,7 @@ function drawMovingWall(ctx, px, py, open) {
   ctx.stroke();
 }
 
-function drawDoor(ctx, px, py, open, color) {
+function drawDoor(ctx, px, py, open, color, cue = true) {
   const closed = color ? colorFor(color) : colors.accent;
 
   ctx.fillStyle = open ? colors.success : closed;
@@ -535,10 +571,22 @@ function drawDoor(ctx, px, py, open, color) {
   ctx.beginPath();
   ctx.arc(px + TILE - 20, py + TILE / 2, 3, 0, Math.PI * 2);
   ctx.fill();
+
+  if (color && cue) {
+    drawColorSymbol(
+      ctx,
+      color,
+      px + TILE / 2,
+      py + TILE / 2,
+      12,
+      colors.surface,
+      2
+    );
+  }
 }
 
 function drawTimerDoor(ctx, px, py, open, timer) {
-  drawDoor(ctx, px, py, open, "orange");
+  drawDoor(ctx, px, py, open, "orange", false);
 
   ctx.fillStyle = colors.surface;
   ctx.font = `700 ${Math.round(TILE * 0.3)}px ${getComputedStyle(document.documentElement).getPropertyValue("--font-display") || "sans-serif"}`;
@@ -547,7 +595,7 @@ function drawTimerDoor(ctx, px, py, open, timer) {
   ctx.fillText(String(timer || 0), px + TILE / 2, py + TILE / 2 + 1);
 }
 
-function drawButton(ctx, px, py, pressed, color = colors.accent) {
+function drawButton(ctx, px, py, pressed, color = colors.accent, cueColor = null) {
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, TILE * 0.24, 0, Math.PI * 2);
   ctx.fillStyle = pressed ? colors.success : color;
@@ -555,6 +603,18 @@ function drawButton(ctx, px, py, pressed, color = colors.accent) {
   ctx.strokeStyle = pressed ? colors.success : color;
   ctx.lineWidth = 3;
   ctx.stroke();
+
+  if (cueColor) {
+    drawColorSymbol(
+      ctx,
+      cueColor,
+      px + TILE / 2,
+      py + TILE / 2,
+      8,
+      colors.surface,
+      2
+    );
+  }
 }
 
 function drawBox(ctx, px, py) {

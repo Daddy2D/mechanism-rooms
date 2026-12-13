@@ -1,8 +1,27 @@
 import { ECHO, ENEMY_CHARS, ROBOT, TILE } from "../core/room.js";
+import { applyLaserDash, drawColorSymbol } from "../core/color-cues.js";
 import { drawEcho } from "../core/echo-draw.js";
 import { drawEnemy } from "../core/enemy-draw.js";
 import { drawRobot } from "../core/robot-draw.js";
 import { getTheme } from "../core/themes.js";
+
+const TILE_CUES = {
+  d: "red",
+  e: "orange",
+  f: "green",
+  u: "red",
+  v: "orange",
+  w: "green",
+  L: "red",
+  J: "orange",
+  K: "green",
+  R: "red",
+  S: "orange",
+  T: "green",
+  r: "red",
+  o: "orange",
+  g: "green"
+};
 
 let baseColors = null;
 let colors = null;
@@ -151,6 +170,20 @@ function drawDoor(ctx, px, py, tile = "D") {
   ctx.strokeStyle = colors.warm;
   ctx.lineWidth = 3;
   ctx.strokeRect(px + 12, py + 4, TILE - 24, TILE - 8);
+
+  const cueColor = TILE_CUES[tile];
+
+  if (cueColor) {
+    drawColorSymbol(
+      ctx,
+      cueColor,
+      px + TILE / 2,
+      py + TILE / 2,
+      12,
+      colors.surface,
+      2
+    );
+  }
 }
 
 function drawTimerDoor(ctx, px, py) {
@@ -172,6 +205,20 @@ function drawButton(ctx, px, py, tile = "b") {
   ctx.strokeStyle = tile === "b" ? colors.accent : color;
   ctx.lineWidth = 3;
   ctx.stroke();
+
+  const cueColor = TILE_CUES[tile];
+
+  if (cueColor) {
+    drawColorSymbol(
+      ctx,
+      cueColor,
+      px + TILE / 2,
+      py + TILE / 2,
+      8,
+      colors.surface,
+      2
+    );
+  }
 }
 
 function drawBox(ctx, px, py) {
@@ -253,14 +300,34 @@ function drawExit(ctx, px, py) {
 
 function drawLaser(ctx, px, py, tile) {
   const color = tile === "L" ? colors.danger : tile === "J" ? colors.accent : colors.success;
+  const cueColor = TILE_CUES[tile];
 
   ctx.fillStyle = colors.fg2;
   ctx.fillRect(px + 10, py + 12, TILE - 20, TILE - 24);
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  applyLaserDash(ctx, cueColor);
+  ctx.beginPath();
+  ctx.moveTo(px + TILE / 2, py + TILE / 2);
+  ctx.lineTo(px + TILE - 10, py + TILE / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
 
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(px + TILE - 14, py + TILE / 2, 5, 0, Math.PI * 2);
   ctx.fill();
+
+  drawColorSymbol(
+    ctx,
+    cueColor,
+    px + TILE / 2 - 8,
+    py + TILE / 2,
+    8,
+    colors.surface,
+    2
+  );
 }
 
 function drawMirror(ctx, px, py, slash) {
@@ -292,6 +359,20 @@ function drawReceiver(ctx, px, py, tile) {
   ctx.beginPath();
   ctx.arc(px + TILE / 2, py + TILE / 2, 6, 0, Math.PI * 2);
   ctx.fill();
+
+  const cueColor = TILE_CUES[tile];
+
+  if (cueColor) {
+    drawColorSymbol(
+      ctx,
+      cueColor,
+      px + TILE / 2,
+      py + TILE / 2,
+      8,
+      colors.surface,
+      2
+    );
+  }
 }
 
 function drawPrism(ctx, px, py) {
@@ -317,6 +398,20 @@ function drawFilter(ctx, px, py, tile) {
   ctx.fillStyle = color;
   for (let i = 0; i < 3; i++) {
     ctx.fillRect(px + 14 + i * 10, py + 14, 5, TILE - 28);
+  }
+
+  const cueColor = TILE_CUES[tile];
+
+  if (cueColor) {
+    drawColorSymbol(
+      ctx,
+      cueColor,
+      px + TILE / 2,
+      py + TILE / 2,
+      10,
+      colors.surface,
+      2
+    );
   }
 }
 

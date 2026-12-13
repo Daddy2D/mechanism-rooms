@@ -28,6 +28,7 @@ import { HUNT_ROOMS } from "./data/hunts.js";
 import { WORKSHOP_ROOMS } from "./data/workshop.js";
 import { drawRoom } from "./core/render.js";
 import { formatTime, starsFor } from "./core/scoring.js";
+import { applyLaserDash, drawColorSymbol } from "./core/color-cues.js";
 import {
   isMusicMuted,
   setMusicMuted,
@@ -257,6 +258,35 @@ function toggleMusic() {
 }
 
 updateMusicButton();
+
+function drawColorLegend() {
+  const styles = getComputedStyle(document.documentElement);
+  const cueColors = {
+    red: styles.getPropertyValue("--danger").trim() || "#e5484d",
+    orange: styles.getPropertyValue("--accent").trim() || "#ff6b00",
+    green: styles.getPropertyValue("--success").trim() || "#2e9d57"
+  };
+
+  for (const canvas of document.querySelectorAll("#colorLegend canvas")) {
+    const color = canvas.dataset.cue;
+    const ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawColorSymbol(ctx, color, 9, 9, 7, cueColors[color], 2);
+
+    ctx.save();
+    ctx.strokeStyle = cueColors[color];
+    ctx.lineWidth = 2;
+    applyLaserDash(ctx, color);
+    ctx.beginPath();
+    ctx.moveTo(18, 9);
+    ctx.lineTo(37, 9);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+drawColorLegend();
 
 function allDoorsOpen(state) {
   const map = doorOpenMap(state);
